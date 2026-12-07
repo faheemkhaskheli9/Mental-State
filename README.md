@@ -3,12 +3,15 @@ Mobile-first cognitive practice and reflection MVP. Not a medical device or diag
 ## Run
 Serve this directory with `python -m http.server 8000`, then open http://localhost:8000. Run unit tests with Node 20+: `node --test *.test.mjs`.
 ## Privacy
-Local browser storage holds custom questions and aggregate session results. Reflection responses are not persisted. No account, server or external API. Local storage is not encrypted. Delete data using the in-app control.
+Local browser storage holds custom questions and aggregate session results. Reflection responses are not persisted. No account, server or external API. Local storage is not encrypted. Delete data using the in-app control. History is no longer capped at 200 sessions; persistence is limited by browser storage capacity, and previously discarded sessions cannot be recovered.
 ## Limitations
-Logic and professional banks contain five questions per level (80 total across four banks); sessions are capped to available questions. Generated arithmetic, pattern, attention and memory exercises may repeat. No validated psychometrics or longitudinal clinical interpretation. Native Android, PWA installation, larger reviewed question banks, accessibility testing and charts are next steps.
+Logic and professional banks contain five questions per level (80 total across four banks); sessions are capped to available questions. Generated arithmetic, pattern, attention and memory exercises may repeat. No validated psychometrics or longitudinal clinical interpretation. Native Android, PWA installation, larger reviewed question banks, and accessibility testing are next steps.
 
 ## Practice progress
 Difficulty suggestions are optional and use three recent matching completed sessions of at least five scored tasks. Baselines report medians of up to ten prior comparable sessions, excluding skips, personal questions and legacy results. These thresholds are product heuristics, not validated measures of mental state. Repeated questions can create practice effects.
 
 ## Visual challenges
 Visual odd-one-out grids increase from 3×3 to 6×6. Spatial rotation uses arrows and named directions. Reaction trials use a random 1–3.5 second wait and one to four response choices. Early/wrong responses are excluded from median reaction time; hidden-page reaction sessions are cancelled. Browser scheduling, display, accessibility aids and input hardware affect timing; reaction difficulty stays manual. No clinical interpretation is supported.
+
+## Historical dashboard
+Filter by last 7/30/90/365 days, lifetime or inclusive custom local dates, category, difficulty and task count. Scores are per-session percentages (unscored reflections excluded); min/max/mean weight sessions equally. Daily plots use daily means with exact values in a table. Reaction medians are separate from ordinary time per task; the latter excludes personal, skipped, incomplete and legacy sessions. New records use local calendar dates; older UTC dates remain unchanged. Mixed categories and difficulties are descriptive only, not comparable clinical measures. Lifetime means all retained local history, not synced or previously deleted data.
