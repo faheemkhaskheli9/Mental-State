@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {questions,grade,summarize,categories,levels} from './engine.mjs';
-test('all built-in category levels produce valid tasks',()=>{for(let c of categories.filter(c=>c!=='Personal'))for(let d of levels){let rows=questions(c,d,5);assert.ok(rows.length);for(let q of rows)assert.equal(grade(q,q.answer),true)}});
+test('all built-in category levels produce valid tasks',()=>{for(let c of categories.filter(c=>c!=='Personal'))for(let d of levels){let rows=questions(c,d,5);assert.ok(rows.length);for(let q of rows)if(q.kind!=='reaction')assert.equal(grade(q,q.answer),true)}});
 test('reflection is unscored',()=>assert.equal(grade({kind:'reflection'},'anything'),null));
 test('invalid count rejected',()=>assert.throws(()=>questions('AI','easy',0)));
 test('personal difficulty filter',()=>assert.equal(questions('Personal','easy',5,[{difficulty:'hard'}]).length,0));

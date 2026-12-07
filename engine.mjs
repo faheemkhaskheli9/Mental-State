@@ -1,6 +1,7 @@
+import {visualCategories,visualTask} from './visual.mjs';
 import {extra} from './question-bank.mjs';
 export const levels=['easy','medium','hard','expert'];
-export const categories=['Arithmetic','Logic','Pattern','Memory','Attention','AI','Programming','Medical','Personal'];
+export const categories=['Arithmetic','Logic','Pattern','Memory','Attention','AI','Programming','Medical',...visualCategories,'Personal'];
 const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,options,kind:options?'choice':'text'});
 const facts={
 Logic:[['All cats are mammals. Is every cat a mammal?','Yes',['Yes','No']],['If A implies B and A is true, is B true?','Yes',['Yes','No','Unknown']],['If A implies B and B is true, must A be true?','No',['Yes','No']],['Exactly one of A and B is true. A is false. Is B true?','Yes',['Yes','No']]],
@@ -13,6 +14,7 @@ if(!categories.includes(category)||!levels.includes(difficulty)||!Number.isInteg
 const n=levels.indexOf(difficulty)+1;
 if(category==='Personal')return shuffle(custom.filter(x=>x.difficulty===difficulty),rng).slice(0,count);
 if(facts[category]){let [p,a,o]=facts[category][n-1];const bank=[q(category,difficulty,p,a,o),...extra[category][n-1].map(line=>{const [prompt,answer,...wrong]=line.split('|');return q(category,difficulty,prompt,answer,[answer,...wrong])})];return shuffle(bank,rng).slice(0,count)}
+if(visualCategories.includes(category))return Array.from({length:count},()=>visualTask(category,difficulty,n,rng));
 let out=[];for(let i=0;i<count;i++){let a=1+Math.floor(rng()*10*n),b=2+Math.floor(rng()*5*n);
 if(category==='Arithmetic')out.push(q(category,difficulty,n<3?a+' + '+b:a+' × '+b,String(n<3?a+b:a*b)));
 if(category==='Pattern')out.push(q(category,difficulty,[a,a+b,a+2*b,a+3*b].join(', ')+', ?',String(a+4*b)));

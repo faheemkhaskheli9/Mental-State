@@ -9,3 +9,6 @@ Logic and professional banks contain five questions per level (80 total across f
 
 ## Practice progress
 Difficulty suggestions are optional and use three recent matching completed sessions of at least five scored tasks. Baselines report medians of up to ten prior comparable sessions, excluding skips, personal questions and legacy results. These thresholds are product heuristics, not validated measures of mental state. Repeated questions can create practice effects.
+
+## Visual challenges
+Visual odd-one-out grids increase from 3×3 to 6×6. Spatial rotation uses arrows and named directions. Reaction trials use a random 1–3.5 second wait and one to four response choices. Early/wrong responses are excluded from median reaction time; hidden-page reaction sessions are cancelled. Browser scheduling, display, accessibility aids and input hardware affect timing; reaction difficulty stays manual. No clinical interpretation is supported.
