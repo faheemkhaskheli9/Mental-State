@@ -54,3 +54,19 @@ SECURE_SSL_REDIRECT = not DEBUG
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 65536
+
+# Public mail flows stay disabled until the operator configures delivery and abuse controls.
+PUBLIC_ACCOUNT_EMAIL = os.getenv("PUBLIC_ACCOUNT_EMAIL", "1" if DEBUG else "0") == "1"
+EMAIL_BACKEND = ("django.core.mail.backends.console.EmailBackend" if DEBUG and not os.getenv("SMTP_HOST")
+                 else "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_HOST = os.getenv("SMTP_HOST", "")
+EMAIL_PORT = int(os.getenv("SMTP_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("SMTP_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("SMTP_TLS", "1") == "1"
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@localhost")
+PASSWORD_RESET_TIMEOUT = 1800
+SECURE_REFERRER_POLICY = "no-referrer"
+if PUBLIC_ACCOUNT_EMAIL and not DEBUG and (not EMAIL_HOST or not os.getenv("DEFAULT_FROM_EMAIL")):
+    raise ImproperlyConfigured("Configure SMTP_HOST and DEFAULT_FROM_EMAIL for account email.")
