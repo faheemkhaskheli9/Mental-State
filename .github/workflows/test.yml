@@ -9,4 +9,4 @@ jobs:
         with:
           node-version: 22
       - run: node --check app.mjs
-      - run: node --test engine.test.mjs
+      - run: node --test *.test.mjs
