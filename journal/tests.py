@@ -62,3 +62,11 @@ class ApiTests(TestCase):
         self.assertEqual(page["next_offset"], 1)
         self.assertEqual(len(page["items"]), 1)
         self.assertIsNone(self.client.get("/api/v1/sessions/?limit=1&offset=1").json()["next_offset"])
+
+    def test_account_identity_header(self):
+        me = self.client.get("/api/v1/me/").json()
+        self.assertEqual(me["owner_id"], self.a.pk)
+        self.assertEqual(self.client.get("/api/v1/sessions/", HTTP_X_JOURNAL_OWNER=str(self.a.pk)).status_code, 200)
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get("/api/v1/sessions/", HTTP_X_JOURNAL_OWNER=str(self.a.pk)).status_code, 409)
+        self.assertEqual(self.client.post("/api/v1/sessions/", self.record, content_type="application/json", HTTP_X_JOURNAL_OWNER=str(self.a.pk)).status_code, 409)

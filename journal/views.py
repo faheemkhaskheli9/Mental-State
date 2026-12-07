@@ -12,7 +12,7 @@ from . import validation as v
 from .models import SessionResult, Checkin, CustomQuestion
 
 ASSETS = frozenset(("index.html", "app.mjs", "engine.mjs", "question-bank.mjs", "progress.mjs",
-                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs"))
+                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs"))
 
 @require_GET
 def frontend(request, name):
@@ -33,6 +33,9 @@ def api(methods):
         def wrapped(request, *args, **kwargs):
             if not request.user.is_authenticated:
                 return JsonResponse({"error": "Authentication required."}, status=401)
+            expected_owner = request.headers.get("X-Journal-Owner")
+            if expected_owner is not None and expected_owner != str(request.user.pk):
+                return JsonResponse({"error": "Account changed."}, status=409)
             if request.method not in methods:
                 response = JsonResponse({"error": "Method not allowed."}, status=405)
                 response["Allow"] = ", ".join(methods)
@@ -87,7 +90,7 @@ def remove(request, model, **lookup):
 @api(("GET",))
 @ensure_csrf_cookie
 def me(request):
-    return JsonResponse({"username": request.user.get_username()})
+    return JsonResponse({"username": request.user.get_username(), "owner_id": request.user.pk})
 
 @api(("GET", "POST"))
 def sessions(request):
