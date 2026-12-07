@@ -1,0 +1,64 @@
+import uuid
+from datetime import date
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase
+
+class ApiTests(TestCase):
+    def setUp(self):
+        self.a = get_user_model().objects.create_user(username="alice", password="example-password-a")
+        self.b = get_user_model().objects.create_user(username="bob", password="example-password-b")
+        self.client.force_login(self.a)
+        self.record = {"record_id": str(uuid.uuid4()), "date": date.today().isoformat(), "category": "AI", "difficulty": "easy",
+                       "total": 5, "scored": 5, "correct": 4, "seconds": 10, "skipped": 0}
+
+    def post(self, path, data):
+        return self.client.post(path, data, content_type="application/json")
+
+    def test_auth_and_csrf(self):
+        c = Client(enforce_csrf_checks=True)
+        self.assertEqual(c.get("/api/v1/me/").status_code, 401)
+        c.force_login(self.a)
+        self.assertEqual(c.post("/api/v1/sessions/", self.record, content_type="application/json").status_code, 403)
+        token = c.get("/api/v1/me/").cookies["csrftoken"].value
+        self.assertEqual(c.post("/api/v1/sessions/", self.record, content_type="application/json", HTTP_X_CSRFTOKEN=token).status_code, 201)
+
+    def test_sessions_idempotent_and_isolated(self):
+        url = "/api/v1/sessions/"
+        self.assertEqual(self.post(url, self.record).status_code, 201)
+        self.assertEqual(self.post(url, self.record).status_code, 200)
+        self.assertEqual(len(self.client.get(url).json()["items"]), 1)
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get(url).json()["items"], [])
+        self.assertEqual(self.client.delete(url+self.record["record_id"]+"/").status_code, 404)
+        self.assertEqual(self.post(url, self.record).status_code, 201)
+        self.client.delete("/api/v1/data/")
+        self.client.force_login(self.a)
+        self.assertEqual(len(self.client.get(url).json()["items"]), 1)
+
+    def test_validation(self):
+        self.assertEqual(self.post("/api/v1/sessions/", {**self.record, "correct": 6}).status_code, 400)
+        self.assertEqual(self.post("/api/v1/checkins/", {"date": self.record["date"], "sleep": 25}).status_code, 400)
+        self.assertEqual(self.post("/api/v1/questions/", {"record_id": self.record["record_id"], "kind": "choice", "prompt": "x", "difficulty": "easy", "answer": "y", "options": ["a", "b"]}).status_code, 400)
+
+    def test_checkins_and_questions(self):
+        checkin = {"date": self.record["date"], "sleep": 0, "mood": 3}
+        self.assertEqual(self.post("/api/v1/checkins/", checkin).status_code, 201)
+        self.assertEqual(self.post("/api/v1/checkins/", {**checkin, "mood": 4}).json()["sleep"], 0)
+        q = {"record_id": self.record["record_id"], "prompt": "Private question", "kind": "reflection", "difficulty": "easy", "answer": "discard"}
+        self.assertIsNone(self.post("/api/v1/questions/", q).json()["answer"])
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get("/api/v1/checkins/").json()["items"], [])
+        self.assertEqual(self.client.get("/api/v1/questions/").json()["items"], [])
+        self.assertEqual(self.client.delete("/api/v1/checkins/"+checkin["date"]+"/").status_code, 404)
+        self.assertEqual(self.client.delete("/api/v1/questions/"+q["record_id"]+"/").status_code, 404)
+
+    def test_frontend_allowlist_and_pagination(self):
+        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertEqual(self.client.get("/app.mjs").status_code, 200)
+        self.assertEqual(self.client.get("/assets/settings.py").status_code, 404)
+        for _ in range(2):
+            self.post("/api/v1/sessions/", {**self.record, "record_id": str(uuid.uuid4())})
+        page = self.client.get("/api/v1/sessions/?limit=1").json()
+        self.assertEqual(page["next_offset"], 1)
+        self.assertEqual(len(page["items"]), 1)
+        self.assertIsNone(self.client.get("/api/v1/sessions/?limit=1&offset=1").json()["next_offset"])
