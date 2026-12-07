@@ -5,4 +5,4 @@ Serve this directory with `python -m http.server 8000`, then open http://localho
 ## Privacy
 Local browser storage holds custom questions and aggregate session results. Reflection responses are not persisted. No account, server or external API. Local storage is not encrypted. Delete data using the in-app control.
 ## Limitations
-Logic and professional banks contain one question per level; sessions are capped to available questions. Generated arithmetic, pattern, attention and memory exercises may repeat. No validated psychometrics or longitudinal clinical interpretation. Native Android, PWA installation, larger reviewed question banks, accessibility testing and charts are next steps.
+Logic and professional banks contain five questions per level (80 total across four banks); sessions are capped to available questions. Generated arithmetic, pattern, attention and memory exercises may repeat. No validated psychometrics or longitudinal clinical interpretation. Native Android, PWA installation, larger reviewed question banks, accessibility testing and charts are next steps.
