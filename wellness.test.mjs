@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {validateCheckin,upsertCheckin,cleanCheckins,wellnessRange,wellnessSummary} from './wellness.mjs';
+const today='2026-12-07';
+test('partial check-ins preserve missing values and zero sleep',()=>assert.deepEqual(validateCheckin({date:today,sleep:'0',mood:'4'},today),{date:today,sleep:0,mood:4,stress:null,fatigue:null}));
+test('reject empty, future, invalid dates and out-of-range measurements',()=>{for(const raw of [{date:today},{date:'2026-12-08',mood:3},{date:'2026-11-31',mood:3},{date:today,sleep:-1},{date:today,sleep:25},{date:today,sleep:1.1},{date:today,mood:0},{date:today,stress:6},{date:today,fatigue:2.5},{date:today,sleep:false}])assert.throws(()=>validateCheckin(raw,today))});
+test('upsert one record per date and sort descending',()=>{let rows=upsertCheckin([],{date:today,mood:3},today);rows=upsertCheckin(rows,{date:'2026-12-06',sleep:7},today);rows=upsertCheckin(rows,{date:today,stress:2},today);assert.equal(rows.length,2);assert.equal(rows[0].stress,2);assert.equal(rows[0].mood,null)});
+test('clean invalid and duplicate stored entries',()=>{assert.equal(cleanCheckins([null,{date:today,mood:2},{date:today,mood:4},{date:'bad',sleep:7}],today).length,1)});
+test('range includes exactly seven local calendar days',()=>{assert.equal(wellnessRange([{date:today,mood:3},{date:'2026-12-01',mood:2},{date:'2026-11-30',mood:4}],'week',today).length,2)});
+test('summaries exclude missing fields without dropping zero sleep',()=>{const m=wellnessSummary([{sleep:0,mood:null},{sleep:8,mood:4}]);assert.deepEqual(m.sleep,{n:2,min:0,max:8,avg:4});assert.deepEqual(m.mood,{n:1,min:4,max:4,avg:4});assert.equal(m.stress,null)});

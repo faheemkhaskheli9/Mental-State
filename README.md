@@ -15,3 +15,6 @@ Visual odd-one-out grids increase from 3×3 to 6×6. Spatial rotation uses arrow
 
 ## Historical dashboard
 Filter by last 7/30/90/365 days, lifetime or inclusive custom local dates, category, difficulty and task count. Scores are per-session percentages (unscored reflections excluded); min/max/mean weight sessions equally. Daily plots use daily means with exact values in a table. Reaction medians are separate from ordinary time per task; the latter excludes personal, skipped, incomplete and legacy sessions. New records use local calendar dates; older UTC dates remain unchanged. Mixed categories and difficulties are descriptive only, not comparable clinical measures. Lifetime means all retained local history, not synced or previously deleted data.
+
+## Optional wellness check-ins
+One editable entry per local date, including previous-night sleep duration and optional 1–5 mood, stress and fatigue ratings. No fields are required individually; at least one is required to save. Missing fields are not scored. Independent 7/30/90/365-day and lifetime summaries do not change task results, infer diagnoses, or establish causation. Entries can be edited or deleted individually or in bulk. They are sensitive data stored unencrypted in browser local storage; avoid shared devices. No network transmission or free-text wellness notes.
