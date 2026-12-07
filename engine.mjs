@@ -1,0 +1,22 @@
+export const levels=['easy','medium','hard','expert'];
+export const categories=['Arithmetic','Logic','Pattern','Memory','Attention','AI','Programming','Medical','Personal'];
+const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,options,kind:options?'choice':'text'});
+const facts={
+Logic:[['All cats are mammals. Is every cat a mammal?','Yes',['Yes','No']],['If A implies B and A is true, is B true?','Yes',['Yes','No','Unknown']],['If A implies B and B is true, must A be true?','No',['Yes','No']],['Exactly one of A and B is true. A is false. Is B true?','Yes',['Yes','No']]],
+AI:[['What does ML stand for?','Machine learning',['Machine learning','Memory logic']],['Which split estimates generalization?','Test',['Training','Test']],['What does regularization primarily reduce?','Overfitting',['Overfitting','Data size']],['Which technique estimates gradients through a discrete stochastic node without differentiating the node?','REINFORCE',['REINFORCE','Batch normalization','Max pooling']]],
+Programming:[['Python: len([1,2,3])?','3'],['Python: 7 // 2?','3'],['Average lookup complexity of a Python dict?','O(1)',['O(1)','O(n)','O(log n)']],['Python: what does a generator yield lazily?','Values',['Values','Threads','Processes']]],
+Medical:[['Which organ pumps blood?','Heart',['Heart','Liver']],['Which cells primarily carry oxygen?','Red blood cells',['Red blood cells','Platelets']],['Which hormone lowers blood glucose?','Insulin',['Insulin','Glucagon']],['Which acid-base disorder has primary low bicarbonate?','Metabolic acidosis',['Metabolic acidosis','Respiratory acidosis','Metabolic alkalosis']]]};
+export function shuffle(a,rng=Math.random){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+export function questions(category,difficulty,count,custom=[],rng=Math.random){
+if(!categories.includes(category)||!levels.includes(difficulty)||!Number.isInteger(count)||count<1||count>20)throw Error('Invalid session settings');
+const n=levels.indexOf(difficulty)+1;
+if(category==='Personal')return shuffle(custom.filter(x=>x.difficulty===difficulty),rng).slice(0,count);
+if(facts[category]){let [p,a,o]=facts[category][n-1];return [q(category,difficulty,p,a,o)]}
+let out=[];for(let i=0;i<count;i++){let a=1+Math.floor(rng()*10*n),b=2+Math.floor(rng()*5*n);
+if(category==='Arithmetic')out.push(q(category,difficulty,n<3?a+' + '+b:a+' × '+b,String(n<3?a+b:a*b)));
+if(category==='Pattern')out.push(q(category,difficulty,[a,a+b,a+2*b,a+3*b].join(', ')+', ?',String(a+4*b)));
+if(category==='Memory'){let code=Array.from({length:n+3},()=>Math.floor(rng()*10)).join('');out.push({...q(category,difficulty,'Enter the digits you memorized',code),stimulus:code})}
+if(category==='Attention'){let chars=Array.from({length:8+n*4},()=>rng()<.3?'A':'B').join(' ');out.push(q(category,difficulty,'Count A: '+chars,String(chars.split(' ').filter(x=>x==='A').length)))}
+}return out}
+export function grade(question,answer){if(question.kind==='reflection')return null;return String(answer).trim().toLowerCase()===String(question.answer).trim().toLowerCase()}
+export function summarize(rows){let scored=rows.filter(x=>x.correct!==null);return {total:rows.length,scored:scored.length,correct:scored.filter(x=>x.correct).length,seconds:rows.reduce((a,x)=>a+x.seconds,0)}}

@@ -1,0 +1,8 @@
+# Mental State
+Mobile-first cognitive practice and reflection MVP. Not a medical device or diagnostic tool. No clinical scoring, normative data, or health inference. Professional knowledge questions measure knowledge, not cognition. Memory tasks are practice only and can be repeated. 
+## Run
+Serve this directory with `python -m http.server 8000`, then open http://localhost:8000. Run unit tests with Node 20+: `node --test engine.test.mjs`.
+## Privacy
+Local browser storage holds custom questions and aggregate session results. Reflection responses are not persisted. No account, server or external API. Local storage is not encrypted. Delete data using the in-app control.
+## Limitations
+Logic and professional banks contain one question per level; sessions are capped to available questions. Generated arithmetic, pattern, attention and memory exercises may repeat. No validated psychometrics or longitudinal clinical interpretation. Native Android, PWA installation, larger reviewed question banks, accessibility testing and charts are next steps.
