@@ -10,3 +10,5 @@ jobs:
           node-version: 22
       - run: for file in *.mjs; do node --check "$file" || exit 1; done
       - run: node --test *.test.mjs
+      - run: python scripts/test_offline.py
+      - run: python scripts/build_offline.py

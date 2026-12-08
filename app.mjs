@@ -1,4 +1,4 @@
-import {accountMode,createAccountStore} from './sync.mjs';
+import {resolveMode} from './mode.mjs';
 import {setupWellness,clearWellness} from './wellness-ui.mjs';
 import {localDay} from './dashboard.mjs';
 import {setupDashboard,renderDashboard} from './dashboard-ui.mjs';
@@ -7,7 +7,10 @@ import {baseline,recommend} from './progress.mjs';
 import {categories,questions,grade,summarize,shuffle} from './engine.mjs';
 const $=id=>document.getElementById(id);
 const read=(key)=>{try{let v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:[]}catch{return []}};
-const cloud=accountMode(location.search),store=cloud?createAccountStore():null;
+const accountEnabled=document.documentElement.dataset.accountEnabled==='true';
+const cloud=resolveMode(location.search,accountEnabled)==='account';
+$('accountLinks').hidden=!accountEnabled;
+const store=cloud?(await import('./sync.mjs')).createAccountStore():null;
 let custom=cloud?[]:read('ms-custom'),history=cloud?[]:read('ms-history'),session=null,timer,busy=false,ready=!cloud;
 async function serverAction(fn){if(!ready||busy)return false;busy=true;$('journalContent').inert=true;try{await fn();return true}catch(e){$('notice').textContent=e.message;return false}finally{busy=false;$('journalContent').inert=!ready}}
 function setReady(value){ready=value;$('journalContent').inert=!value;$('journalContent').hidden=!value}

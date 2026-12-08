@@ -3,7 +3,7 @@ from functools import wraps
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -12,12 +12,18 @@ from . import validation as v
 from .models import SessionResult, Checkin, CustomQuestion
 
 ASSETS = frozenset(("index.html", "app.mjs", "engine.mjs", "question-bank.mjs", "progress.mjs",
-                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs"))
+                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs", "mode.mjs"))
 
 @require_GET
 def frontend(request, name):
     if name not in ASSETS:
         raise Http404
+    if name == "index.html":
+        html = (settings.BASE_DIR / name).read_text(encoding="utf-8")
+        html = html.replace('data-account-enabled="false"', 'data-account-enabled="true"', 1)
+        html = html.replace("Local data stays on this device.", "Local data stays on this device; optional account mode stores records on the server.")
+        html = html.replace("Local entries are stored unencrypted in this browser.", "Local entries are stored unencrypted in this browser; account entries are stored on the server.")
+        return HttpResponse(html, content_type="text/html; charset=utf-8")
     return FileResponse((settings.BASE_DIR / name).open("rb"),
                         content_type="text/html; charset=utf-8" if name.endswith(".html") else "text/javascript; charset=utf-8")
 

@@ -70,3 +70,7 @@ class ApiTests(TestCase):
         self.client.force_login(self.b)
         self.assertEqual(self.client.get("/api/v1/sessions/", HTTP_X_JOURNAL_OWNER=str(self.a.pk)).status_code, 409)
         self.assertEqual(self.client.post("/api/v1/sessions/", self.record, content_type="application/json", HTTP_X_JOURNAL_OWNER=str(self.a.pk)).status_code, 409)
+
+    def test_optional_server_frontend_capability(self):
+        self.assertContains(self.client.get("/"), 'data-account-enabled="true"')
+        self.assertEqual(self.client.get("/mode.mjs").status_code, 200)
