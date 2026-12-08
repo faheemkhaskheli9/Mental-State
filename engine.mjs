@@ -65,7 +65,7 @@ export function validateAliases(aliases,answer,options=[],kind='text'){
 export function grade(question,answer){if(question.kind==='reflection')return null;const actual=String(answer).trim().toLowerCase();if(actual===String(question.answer).trim().toLowerCase())return true;return question.kind==='text'&&actual!==''&&Array.isArray(question.aliases)&&question.aliases.some(v=>typeof v==='string'&&normalizeAnswer(v)===actual)}
 export function summarize(rows){let scored=rows.filter(x=>x.correct!==null);return {total:rows.length,scored:scored.length,correct:scored.filter(x=>x.correct).length,seconds:rows.reduce((a,x)=>a+x.seconds,0)}}
 
-// Review data is transient; only summarize() output is persisted by the app.
+// Review data is transient; the app persists aggregate results and local fixed-bank exposure IDs.
 export function reviewItem(question,outcome,submitted=''){
  const status=outcome.skipped?'Skipped':outcome.early?'Too early':outcome.correct===null?'Unscored':outcome.correct?'Correct':'Incorrect';
  const result={prompt:question.prompt,status};
