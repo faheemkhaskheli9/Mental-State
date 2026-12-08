@@ -2,7 +2,7 @@ import {visualCategories,visualTask} from './visual.mjs';
 import {extra,writtenAliases} from './question-bank.mjs';
 export const levels=['easy','medium','hard','expert'];
 export const categories=['Arithmetic','Logic','Pattern','Memory','Attention','AI','Programming','Medical',...visualCategories,'Personal'];
-const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,options,kind:options?'choice':'text',...(Object.hasOwn(writtenAliases,prompt)?{aliases:[...writtenAliases[prompt]]}:{})});
+const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,...(options?{options}:{}),kind:options?'choice':'text',...(Object.hasOwn(writtenAliases,prompt)?{aliases:[...writtenAliases[prompt]]}:{})});
 const facts={
 Logic:[['All cats are mammals. Is every cat a mammal?','Yes',['Yes','No']],['If A implies B and A is true, is B true?','Yes',['Yes','No','Unknown']],['If A implies B and B is true, must A be true?','No',['Yes','No']],['Exactly one of A and B is true. A is false. Is B true?','Yes',['Yes','No']]],
 AI:[['What does ML stand for?','Machine learning',['Machine learning','Memory logic']],['Which split estimates generalization?','Test',['Training','Test']],['What does regularization primarily reduce?','Overfitting',['Overfitting','Data size']],['Which technique estimates gradients through a discrete stochastic node without differentiating the node?','REINFORCE',['REINFORCE','Batch normalization','Max pooling']]],
