@@ -23,6 +23,10 @@ try{
  await page.locator('#submit').click();
  await page.waitForSelector('#result',{state:'visible'});
  assert.match(await page.locator('#summary').textContent(),/1 \/ 1 correct/);
+ assert.match(await page.locator('#details').textContent(),/Expected answer:/);
+ assert.match(await page.locator('#details').textContent(),/Your answer:/);
+ await page.locator('#dismissReview').click();
+ assert.equal(await page.locator('#details li').count(),0);
  const cachesBefore=await page.evaluate(async()=>{const keys=await caches.keys();return (await Promise.all(keys.map(async k=>(await (await caches.open(k)).keys()).map(r=>r.url)))).flat()});
  assert.ok(cachesBefore.some(u=>u.endsWith('/index.html')));
  assert.ok(cachesBefore.every(u=>!u.includes('/api/')&&!u.includes('/accounts/')&&!u.endsWith('/sync.mjs')));
@@ -50,6 +54,7 @@ try{
  assert.match(await page.locator('#summary').textContent(),/1 \/ 1 correct/);
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
+ assert.equal(await page.locator('#details li').count(),0);
  await page.locator('#dashFormat').selectOption('written');
  assert.match(await page.locator('#history').textContent(),/Written recall/);
  assert.equal(await page.locator('#history li').count(),1);

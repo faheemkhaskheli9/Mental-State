@@ -1,5 +1,5 @@
 import {visualCategories,visualTask} from './visual.mjs';
-import {extra,writtenAliases} from './question-bank.mjs';
+import {extra,writtenAliases,explanations} from './question-bank.mjs';
 export const levels=['easy','medium','hard','expert'];
 export const categories=['Arithmetic','Logic','Pattern','Memory','Attention','AI','Programming','Medical',...visualCategories,'Personal'];
 const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,...(options?{options}:{}),kind:options?'choice':'text',...(Object.hasOwn(writtenAliases,prompt)?{aliases:[...writtenAliases[prompt]]}:{})});
@@ -34,3 +34,25 @@ export function validateAliases(aliases,answer,options=[],kind='text'){
 }
 export function grade(question,answer){if(question.kind==='reflection')return null;const actual=String(answer).trim().toLowerCase();if(actual===String(question.answer).trim().toLowerCase())return true;return question.kind==='text'&&actual!==''&&Array.isArray(question.aliases)&&question.aliases.some(v=>typeof v==='string'&&normalizeAnswer(v)===actual)}
 export function summarize(rows){let scored=rows.filter(x=>x.correct!==null);return {total:rows.length,scored:scored.length,correct:scored.filter(x=>x.correct).length,seconds:rows.reduce((a,x)=>a+x.seconds,0)}}
+
+// Review data is transient; only summarize() output is persisted by the app.
+export function reviewItem(question,outcome,submitted=''){
+ const status=outcome.skipped?'Skipped':outcome.early?'Too early':outcome.correct===null?'Unscored':outcome.correct?'Correct':'Incorrect';
+ const result={prompt:question.prompt,status};
+ if(question.kind==='reflection')return {...result,explanation:'Reflection responses are not scored or retained.'};
+ if(question.kind==='reaction')return {...result,explanation:outcome.skipped?'Trial skipped.':outcome.early?'Wait for the GO cue before responding.':outcome.correct?'Correct response to the cue.':'The selected button did not match the cue.'};
+ const cell=index=>'Row '+(Math.floor(index/question.size)+1)+', column '+(index%question.size+1);
+ if(question.kind==='grid')return {...result,expected:cell(Number(question.answer)),...(!outcome.skipped&&submitted!==''?{submitted:cell(Number(submitted))}:{}),explanation:'The target is the only cell containing a different shape.'};
+ result.expected=String(question.answer);
+ // Personal prompts may contain sensitive information; never echo their submitted answers.
+ if(question.category!=='Personal'&&!outcome.skipped)result.submitted=String(submitted);
+ if(question.kind==='text'&&question.aliases?.length)result.alternatives=[...question.aliases];
+ if(question.category==='Personal')return result;
+ if(question.category==='Arithmetic')result.explanation=question.prompt+' = '+question.answer;
+ else if(question.category==='Pattern'){const values=question.prompt.split(',').map(Number);result.explanation='Add '+(values[1]-values[0])+' to each number to obtain the next number.'}
+ else if(question.category==='Memory')result.explanation='The expected answer is the digit sequence originally displayed.';
+ else if(question.category==='Attention')result.explanation='Count only the A symbols, ignoring B symbols.';
+ else if(question.category==='Spatial'){result.prompt='Starting arrow: '+question.arrowLabel+'. '+question.prompt;result.explanation='Rotate from '+question.arrowLabel+' as instructed to reach '+question.answer+'.'}
+ else if(Object.hasOwn(explanations,question.prompt))result.explanation=explanations[question.prompt];
+ return result;
+}

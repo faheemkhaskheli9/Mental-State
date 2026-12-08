@@ -261,3 +261,32 @@ export const writtenAliases = {
     "Hb"
   ]
 };
+
+// Reviewed instructional notes; questions without notes still show their expected answer.
+export const explanations = {
+  "All cats are mammals. Is every cat a mammal?": "The premise explicitly includes every cat in the set of mammals.",
+  "If A implies B and A is true, is B true?": "Modus ponens: a true antecedent of a true implication establishes its consequent.",
+  "If A implies B and B is true, must A be true?": "No. Other conditions can establish B; the implication does not establish its converse.",
+  "Exactly one of A and B is true. A is false. Is B true?": "Exactly one must be true, so the other proposition is true when A is false.",
+  "If P implies Q and Q is false, what is P?": "Modus tollens: if P were true, Q would have to be true.",
+  "If P implies Q and Q is true, is P necessarily true?": "A true consequent does not establish the antecedent.",
+  "P implies Q, Q implies R, and R is false. What is P?": "If P were true, Q and then R would be true, contradicting the premise.",
+  "If all A are B and some B are C, must some A be C?": "The B members that are C need not belong to A.",
+  "Which split estimates generalization?": "A held-out test split estimates performance on unseen examples; it should not be used for tuning.",
+  "Which split tunes hyperparameters?": "Validation data guides model selection while the test data remains held out.",
+  "What does regularization primarily reduce?": "Regularization constrains model fitting to help reduce overfitting.",
+  "Which metric is TP/(TP+FP)?": "Precision is the fraction of predicted positives that are actually positive.",
+  "Which metric is TP/(TP+FN)?": "Recall is the fraction of actual positives that are detected.",
+  "What metric is the harmonic mean of precision and recall?": "F1 = 2 × precision × recall / (precision + recall), when the denominator is nonzero.",
+  "Which method reduces dimensionality using orthogonal directions of maximum variance?": "PCA projects data onto orthogonal principal components ordered by explained variance.",
+  "Which operation converts logits into a categorical probability distribution?": "Softmax exponentiates and normalizes logits so the outputs sum to one.",
+  "What term describes a shift in input distribution with unchanged conditional label distribution?": "Covariate shift changes P(X) while keeping P(Y|X) fixed.",
+  "Python: len([1,2,3])?": "The list has three elements.",
+  "Python: 7 // 2?": "Floor division rounds the quotient down to the nearest integer.",
+  "Average lookup complexity of a Python dict?": "Hash-table lookup is typically constant time on average, although worst-case collisions can make it slower.",
+  "Which data structure supports FIFO?": "A queue removes elements in the order they were inserted.",
+  "Which data structure implements last-in-first-out access?": "A stack removes the most recently inserted element first.",
+  "Which traversal of an unweighted graph finds shortest paths in edge count?": "Breadth-first search explores vertices by increasing distance from the starting vertex.",
+  "What is the worst-case comparison time of merge sort?": "There are logarithmically many splitting levels, with linear merging work per level.",
+  "Which transaction isolation anomaly reads data written by an uncommitted transaction?": "A dirty read observes changes that might later be rolled back."
+};
