@@ -1,8 +1,8 @@
 import {visualCategories,visualTask} from './visual.mjs';
-import {extra} from './question-bank.mjs';
+import {extra,writtenAliases} from './question-bank.mjs';
 export const levels=['easy','medium','hard','expert'];
 export const categories=['Arithmetic','Logic','Pattern','Memory','Attention','AI','Programming','Medical',...visualCategories,'Personal'];
-const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,options,kind:options?'choice':'text'});
+const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,options,kind:options?'choice':'text',...(Object.hasOwn(writtenAliases,prompt)?{aliases:[...writtenAliases[prompt]]}:{})});
 const facts={
 Logic:[['All cats are mammals. Is every cat a mammal?','Yes',['Yes','No']],['If A implies B and A is true, is B true?','Yes',['Yes','No','Unknown']],['If A implies B and B is true, must A be true?','No',['Yes','No']],['Exactly one of A and B is true. A is false. Is B true?','Yes',['Yes','No']]],
 AI:[['What does ML stand for?','Machine learning',['Machine learning','Memory logic']],['Which split estimates generalization?','Test',['Training','Test']],['What does regularization primarily reduce?','Overfitting',['Overfitting','Data size']],['Which technique estimates gradients through a discrete stochastic node without differentiating the node?','REINFORCE',['REINFORCE','Batch normalization','Max pooling']]],
@@ -26,5 +26,11 @@ if(category==='Attention'){let chars=Array.from({length:8+n*4},()=>rng()<.3?'A':
 export const convertibleCategories=['Logic','AI','Programming','Medical','Spatial','Personal'];
 // Convert copies of MCQs only; preserve the source bank and all interactive tasks.
 export function convertChoices(items){return items.map(item=>{if(item.kind!=='choice')return item;const {options,...rest}=item;return {...rest,kind:'text'}})}
-export function grade(question,answer){if(question.kind==='reflection')return null;return String(answer).trim().toLowerCase()===String(question.answer).trim().toLowerCase()}
+const normalizeAnswer=value=>value.trim().toLowerCase();
+export function validateAliases(aliases,answer,options=[],kind='text'){
+ if(!Array.isArray(aliases)||aliases.length>10||(kind==='reflection'&&aliases.length))throw Error('Provide at most 10 alternative answers for scored questions.');
+ const seen=new Set([answer,...options].filter(v=>typeof v==='string').map(normalizeAnswer));
+ return aliases.map(value=>{if(typeof value!=='string'||!value.trim()||value.trim().length>500)throw Error('Each alternative answer must contain 1–500 characters.');const clean=value.trim(),key=normalizeAnswer(clean);if(seen.has(key))throw Error('Alternative answers must be distinct from the expected answer, other alternatives and MCQ options.');seen.add(key);return clean});
+}
+export function grade(question,answer){if(question.kind==='reflection')return null;const actual=String(answer).trim().toLowerCase();if(actual===String(question.answer).trim().toLowerCase())return true;return question.kind==='text'&&actual!==''&&Array.isArray(question.aliases)&&question.aliases.some(v=>typeof v==='string'&&normalizeAnswer(v)===actual)}
 export function summarize(rows){let scored=rows.filter(x=>x.correct!==null);return {total:rows.length,scored:scored.length,correct:scored.filter(x=>x.correct).length,seconds:rows.reduce((a,x)=>a+x.seconds,0)}}

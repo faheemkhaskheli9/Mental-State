@@ -41,6 +41,7 @@ class CustomQuestion(models.Model):
     kind = models.CharField(max_length=12)
     answer = models.CharField(max_length=500, null=True, blank=True)
     options = models.JSONField(default=list, blank=True)
+    aliases = models.JSONField(default=list, blank=True)
     class Meta:
         constraints = [models.UniqueConstraint(fields=["owner", "record_id"], name="unique_owner_question")]
         ordering = ["-id"]

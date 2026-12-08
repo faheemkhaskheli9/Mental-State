@@ -69,7 +69,7 @@ def encode(obj, fields):
 
 SESSION_FIELDS = ("record_id", "date", "category", "difficulty", "answer_format", "total", "scored", "correct", "skipped", "seconds", "reaction")
 CHECKIN_FIELDS = ("date", "sleep", "mood", "stress", "fatigue")
-QUESTION_FIELDS = ("record_id", "prompt", "difficulty", "kind", "answer", "options")
+QUESTION_FIELDS = ("record_id", "prompt", "difficulty", "kind", "answer", "options", "aliases")
 
 def collection(request, model, fields, validator, identity):
     qs = model.objects.filter(owner=request.user)

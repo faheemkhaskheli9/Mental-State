@@ -34,14 +34,17 @@ try{
  await page.locator('#kind').selectOption('choice');
  await page.locator('#options').fill('Islamabad\nKarachi');
  await page.locator('#expected').fill('Islamabad');
+ await page.locator('#aliases').fill('Islamabad city');
  await page.locator('#custom button').click();
  await page.waitForFunction(()=>document.querySelector('#customList').textContent.includes('Capital of Pakistan?'));
+ await page.reload();
+ await page.waitForSelector('#setup',{state:'visible'});
  await page.locator('#category').selectOption('Personal');
  await page.locator('#answerFormat').selectOption('written');
  await page.locator('#count').fill('1');
  await page.locator('#start').click();
  assert.equal(await page.locator('input[name=answer]').count(),0);
- await page.locator('#answer').fill('islamabad');
+ await page.locator('#answer').fill('ISLAMABAD CITY');
  await page.locator('#submit').click();
  await page.waitForSelector('#result',{state:'visible'});
  assert.match(await page.locator('#summary').textContent,/1 \/ 1 correct/);

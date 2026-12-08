@@ -86,3 +86,17 @@ class ApiTests(TestCase):
         self.assertEqual({r["answer_format"] for r in self.client.get(url).json()["items"]}, {"standard", "written"})
         self.assertEqual(self.post(url, {**written, "answer_format": "invalid"}).status_code, 400)
         self.assertEqual(self.post(url, {**written, "category": "Reaction"}).status_code, 400)
+
+    def test_custom_question_aliases_roundtrip_and_validation(self):
+        url = "/api/v1/questions/"
+        q = {"record_id": self.record["record_id"], "prompt": "Traversal?", "kind": "choice", "difficulty": "easy", "answer": "BFS", "options": ["BFS", "DFS"]}
+        self.assertEqual(self.post(url, q).json()["aliases"], [])
+        valid = {**q, "aliases": [" Breadth-first search "]}
+        self.assertEqual(self.post(url, valid).json()["aliases"], ["Breadth-first search"])
+        self.assertEqual(self.client.get(url).json()["items"][0]["aliases"], ["Breadth-first search"])
+        for aliases in (["bfs"], ["dfs"], ["x", "X"], [""], ["a"*501], ["x"]*11, "alias", [1]):
+            self.assertEqual(self.post(url, {**q, "aliases": aliases}).status_code, 400)
+        self.assertEqual(self.post(url, {**q, "kind": "reflection", "aliases": ["x"]}).status_code, 400)
+        self.assertEqual(self.client.get(url).json()["items"][0]["aliases"], ["Breadth-first search"])
+        self.client.force_login(self.b)
+        self.assertEqual(self.client.get(url).json()["items"], [])

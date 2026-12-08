@@ -184,3 +184,80 @@ export const extra = {
     ]
   ]
 };
+
+// Explicit, question-specific equivalents for written recall only.
+export const writtenAliases = {
+  "What does regularization primarily reduce?": [
+    "Over-fitting"
+  ],
+  "Which technique estimates gradients through a discrete stochastic node without differentiating the node?": [
+    "REINFORCE algorithm"
+  ],
+  "Which split tunes hyperparameters?": [
+    "Validation set"
+  ],
+  "Which loss is common for multiclass classification?": [
+    "Cross-entropy",
+    "Cross-entropy loss",
+    "Cross entropy loss"
+  ],
+  "Which objective is used in variational inference?": [
+    "Evidence lower bound"
+  ],
+  "What method rescales features to zero mean and unit variance?": [
+    "Z-score standardization",
+    "Z score standardization"
+  ],
+  "What metric is the harmonic mean of precision and recall?": [
+    "F1",
+    "F1-score",
+    "F-score (beta=1)"
+  ],
+  "Which method reduces dimensionality using orthogonal directions of maximum variance?": [
+    "Principal component analysis"
+  ],
+  "What divergence measures the expected log density ratio under its first distribution?": [
+    "Kullback-Leibler divergence",
+    "Kullback–Leibler divergence"
+  ],
+  "Which matrix decomposition uses singular vectors and singular values?": [
+    "Singular value decomposition"
+  ],
+  "Which traversal of an unweighted graph finds shortest paths in edge count?": [
+    "BFS",
+    "Breadth first search"
+  ],
+  "Which data structure supports amortized near-constant union and find with path compression and union by rank?": [
+    "Union-find",
+    "Union find",
+    "Disjoint set union",
+    "DSU"
+  ],
+  "Which cells primarily carry oxygen?": [
+    "Erythrocytes",
+    "RBCs",
+    "Red blood corpuscles"
+  ],
+  "Which cranial nerve is primarily responsible for smell?": [
+    "Olfactory nerve",
+    "CN I",
+    "1"
+  ],
+  "Which cranial nerve innervates most muscles of facial expression?": [
+    "Facial nerve",
+    "CN VII",
+    "7"
+  ],
+  "Which enzyme converts angiotensin I to angiotensin II?": [
+    "Angiotensin-converting enzyme",
+    "Angiotensin converting enzyme"
+  ],
+  "Which transporter is inhibited by loop diuretics in the thick ascending limb?": [
+    "Na-K-2Cl cotransporter 2",
+    "Sodium-potassium-chloride cotransporter 2"
+  ],
+  "Which pigment in red blood cells binds oxygen?": [
+    "Haemoglobin",
+    "Hb"
+  ]
+};

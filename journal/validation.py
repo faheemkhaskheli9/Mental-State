@@ -80,5 +80,13 @@ def question(raw):
         require(isinstance(supplied, list) and 2 <= len(supplied) <= 20, "Provide 2–20 options.")
         options = [text(v) for v in supplied]
         require(len({v.casefold() for v in options}) == len(options) and answer in options, "Invalid options or answer.")
+    supplied_aliases = raw.get("aliases", [])
+    require(isinstance(supplied_aliases, list) and len(supplied_aliases) <= 10, "Provide at most 10 alternative answers.")
+    require(kind != "reflection" or not supplied_aliases, "Reflections cannot have alternative answers.")
+    aliases = [text(value) for value in supplied_aliases]
+    seen = {v.lower() for v in ([answer] if answer is not None else []) + options}
+    for alias in aliases:
+        require(alias.lower() not in seen, "Alternative answers must be distinct from expected answer and options.")
+        seen.add(alias.lower())
     return {"prompt": text(raw.get("prompt")), "difficulty": choice(raw.get("difficulty"), LEVELS),
-            "kind": kind, "answer": answer, "options": options}
+            "kind": kind, "answer": answer, "options": options, "aliases": aliases}
