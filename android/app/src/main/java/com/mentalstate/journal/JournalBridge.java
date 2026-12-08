@@ -4,7 +4,9 @@ import org.json.JSONObject;
 
 final class JournalBridge {
     private final JournalDatabase db;
-    JournalBridge(JournalDatabase db) { this.db = db; }
+    private final AppGate gate;
+    private final long token;
+    JournalBridge(JournalDatabase db, AppGate gate, long token) { this.db = db; this.gate = gate; this.token = token; }
 
     private String success(JSONObject state) {
         return "{\"ok\":true,\"state\":" + state.toString() + "}";
@@ -15,10 +17,16 @@ final class JournalBridge {
     }
 
     @JavascriptInterface public String load() {
-        try { return success(db.load()); } catch (Exception e) { return failure(); }
+        synchronized (gate) {
+            if (!gate.permits(token)) return failure();
+            try { return success(db.load()); } catch (Exception e) { return failure(); }
+        }
     }
 
     @JavascriptInterface public String replace(String raw, String revision) {
-        try { return success(db.replace(raw, Long.parseLong(revision))); } catch (Exception e) { return failure(); }
+        synchronized (gate) {
+            if (!gate.permits(token)) return failure();
+            try { return success(db.replace(raw, Long.parseLong(revision))); } catch (Exception e) { return failure(); }
+        }
     }
 }

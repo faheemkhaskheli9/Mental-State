@@ -1,6 +1,17 @@
 package com.mentalstate.journal;
 
 import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.Intent;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.Build;
+import android.os.CancellationSignal;
+import android.provider.Settings;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.os.Bundle;
 import android.net.Uri;
 import android.webkit.*;
@@ -15,6 +26,12 @@ public final class MainActivity extends Activity {
     private static final String START = "https://" + HOST + "/assets/index.html";
     private WebView web;
     private JournalDatabase db;
+    private final AppGate gate = new AppGate();
+    private boolean unlocked, authenticating, resumed, pendingSuccess;
+    private long attempt;
+    private CancellationSignal cancellation;
+    private TextView lockStatus;
+    private static final int DEVICE_CREDENTIAL = 42;
 
     private static boolean trusted(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost())
@@ -32,6 +49,127 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         db = new JournalDatabase(this);
+        showLock("Authenticate to open your local journal.");
+    }
+
+    private KeyguardManager keyguard() { return getSystemService(KeyguardManager.class); }
+
+    private void showLock(String message) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int)(24 * getResources().getDisplayMetrics().density);
+        panel.setPadding(pad,pad,pad,pad);
+        TextView title = new TextView(this);
+        title.setText("Mental State — Locked");
+        title.setTextSize(24);
+        panel.addView(title);
+        lockStatus = new TextView(this);
+        lockStatus.setText(message);
+        panel.addView(lockStatus);
+        Button unlock = new Button(this);
+        unlock.setText("Unlock with device security");
+        unlock.setOnClickListener(v -> authenticate());
+        panel.addView(unlock);
+        Button settings = new Button(this);
+        settings.setText("Device security settings");
+        settings.setOnClickListener(v -> {
+            if (!authenticating) startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+        });
+        panel.addView(settings);
+        setContentView(panel);
+    }
+
+    private void authenticate() {
+        if (authenticating || unlocked || !resumed) return;
+        if (!keyguard().isDeviceSecure()) {
+            lockStatus.setText("Set a device PIN, pattern or password in Android settings first. No journal data is accessible until then.");
+            return;
+        }
+        authenticating = true;
+        pendingSuccess = false;
+        final long current = ++attempt;
+        if (Build.VERSION.SDK_INT >= 30) {
+            cancellation = new CancellationSignal();
+            try {
+                BiometricPrompt prompt = new BiometricPrompt.Builder(this)
+                    .setTitle("Unlock Mental State")
+                    .setSubtitle("Use strong biometrics or your device screen lock")
+                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG |
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                    .build();
+                prompt.authenticate(cancellation, getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        if (current != attempt || !authenticating) return;
+                        authenticationSucceeded();
+                    }
+                    @Override public void onAuthenticationError(int code, CharSequence error) {
+                        if (current != attempt || !authenticating) return;
+                        authenticating = false;
+                        cancellation = null;
+                        lockStatus.setText("Not unlocked. Try again using your device security.");
+                    }
+                });
+            } catch (RuntimeException e) {
+                authenticating = false;
+                cancellation = null;
+                lockStatus.setText("Authentication unavailable. Check Android security settings.");
+            }
+        } else {
+            Intent intent = keyguard().createConfirmDeviceCredentialIntent("Unlock Mental State", "Confirm your device screen lock");
+            if (intent == null) {
+                authenticating = false;
+                lockStatus.setText("Device authentication unavailable.");
+                return;
+            }
+            startActivityForResult(intent, DEVICE_CREDENTIAL);
+        }
+    }
+
+    private void authenticationSucceeded() {
+        authenticating = false;
+        cancellation = null;
+        if (!resumed) { pendingSuccess = true; return; }
+        openJournal();
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request != DEVICE_CREDENTIAL || !authenticating) return;
+        if (result == RESULT_OK) authenticationSucceeded();
+        else { authenticating = false; lockStatus.setText("Not unlocked. Try again."); }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (pendingSuccess) { pendingSuccess = false; openJournal(); }
+        if (unlocked && web != null) web.setVisibility(View.VISIBLE);
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        if (web != null) web.setVisibility(View.INVISIBLE);
+        super.onPause();
+    }
+
+    @Override protected void onStop() {
+        // Lock once the app leaves the foreground. Authentication UI itself may
+        // stop this activity, so do not interrupt an in-progress OS prompt.
+        if (unlocked) lockJournal();
+        super.onStop();
+    }
+
+    private void lockJournal() {
+        gate.lock();
+        unlocked = false;
+        disposeWeb();
+        showLock("Journal locked. Authenticate to continue.");
+    }
+
+    private void openJournal() {
+        if (!resumed || unlocked || !keyguard().isDeviceSecure()) return;
+        long token = gate.unlock();
+        unlocked = true;
         web = new WebView(this);
         WebView.setWebContentsDebuggingEnabled(false);
         WebSettings s = web.getSettings();
@@ -64,17 +202,33 @@ public final class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient());
-        web.addJavascriptInterface(new JournalBridge(db), "JournalNative");
-        setContentView(web);
+        web.addJavascriptInterface(new JournalBridge(db, gate, token), "JournalNative");
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        Button lock = new Button(this);
+        lock.setText("Lock journal");
+        lock.setOnClickListener(v -> lockJournal());
+        layout.addView(lock);
+        layout.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(layout);
         web.loadUrl(START);
     }
 
-    @Override protected void onDestroy() {
+    private void disposeWeb() {
         if (web != null) {
             web.removeJavascriptInterface("JournalNative");
             web.stopLoading();
+            if (web.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup)web.getParent()).removeView(web);
             web.destroy();
+            web = null;
         }
+    }
+
+    @Override protected void onDestroy() {
+        ++attempt;
+        gate.lock();
+        if (cancellation != null) cancellation.cancel();
+        disposeWeb();
         if (db != null) db.close();
         super.onDestroy();
     }
