@@ -12,7 +12,7 @@ from . import validation as v
 from .models import SessionResult, Checkin, CustomQuestion
 
 ASSETS = frozenset(("index.html", "app.mjs", "engine.mjs", "question-bank.mjs", "progress.mjs",
-                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs", "mode.mjs"))
+                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs", "mode.mjs", "local-store.mjs"))
 
 @require_GET
 def frontend(request, name):

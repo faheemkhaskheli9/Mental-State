@@ -15,6 +15,7 @@ class OfflineBuildTests(unittest.TestCase):
             self.assertNotIn("/accounts/login/", html)
             self.assertNotIn("/?mode=account", html)
             self.assertFalse((out / "sync.mjs").exists())
+            self.assertTrue((out / "local-store.mjs").exists())
 
     def test_nonempty_output_refused(self):
         with tempfile.TemporaryDirectory() as tmp:

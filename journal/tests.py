@@ -74,3 +74,6 @@ class ApiTests(TestCase):
     def test_optional_server_frontend_capability(self):
         self.assertContains(self.client.get("/"), 'data-account-enabled="true"')
         self.assertEqual(self.client.get("/mode.mjs").status_code, 200)
+
+    def test_local_database_module_is_served(self):
+        self.assertEqual(self.client.get("/local-store.mjs").status_code, 200)

@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = (
     "index.html", "app.mjs", "mode.mjs", "engine.mjs", "question-bank.mjs",
     "progress.mjs", "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs",
-    "wellness.mjs", "wellness-ui.mjs",
+    "wellness.mjs", "wellness-ui.mjs", "local-store.mjs",
 )
 CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
        "img-src 'self' data:; font-src 'self'; connect-src 'none'; "

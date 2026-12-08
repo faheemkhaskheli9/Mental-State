@@ -9,6 +9,7 @@ jobs:
         with:
           node-version: 22
       - run: for file in *.mjs; do node --check "$file" || exit 1; done
+      - run: npm install --no-save --package-lock=false fake-indexeddb@6.0.0
       - run: node --test *.test.mjs
       - run: python scripts/test_offline.py
       - run: python scripts/build_offline.py
