@@ -67,7 +67,7 @@ def encode(obj, fields):
         result["sleep"] = float(result["sleep"])
     return result
 
-SESSION_FIELDS = ("record_id", "date", "category", "difficulty", "total", "scored", "correct", "skipped", "seconds", "reaction")
+SESSION_FIELDS = ("record_id", "date", "category", "difficulty", "answer_format", "total", "scored", "correct", "skipped", "seconds", "reaction")
 CHECKIN_FIELDS = ("date", "sleep", "mood", "stress", "fatigue")
 QUESTION_FIELDS = ("record_id", "prompt", "difficulty", "kind", "answer", "options")
 

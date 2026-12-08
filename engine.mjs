@@ -21,5 +21,8 @@ if(category==='Pattern')out.push(q(category,difficulty,[a,a+b,a+2*b,a+3*b].join(
 if(category==='Memory'){let code=Array.from({length:n+3},()=>Math.floor(rng()*10)).join('');out.push({...q(category,difficulty,'Enter the digits you memorized',code),stimulus:code})}
 if(category==='Attention'){let chars=Array.from({length:8+n*4},()=>rng()<.3?'A':'B').join(' ');out.push(q(category,difficulty,'Count A: '+chars,String(chars.split(' ').filter(x=>x==='A').length)))}
 }return out}
+export const convertibleCategories=['Logic','AI','Programming','Medical','Spatial','Personal'];
+// Convert copies of MCQs only; preserve the source bank and all interactive tasks.
+export function convertChoices(items){return items.map(item=>{if(item.kind!=='choice')return item;const {options,...rest}=item;return {...rest,kind:'text'}})}
 export function grade(question,answer){if(question.kind==='reflection')return null;return String(answer).trim().toLowerCase()===String(question.answer).trim().toLowerCase()}
 export function summarize(rows){let scored=rows.filter(x=>x.correct!==null);return {total:rows.length,scored:scored.length,correct:scored.filter(x=>x.correct).length,seconds:rows.reduce((a,x)=>a+x.seconds,0)}}

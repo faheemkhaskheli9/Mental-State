@@ -77,3 +77,12 @@ class ApiTests(TestCase):
 
     def test_local_database_module_is_served(self):
         self.assertEqual(self.client.get("/local-store.mjs").status_code, 200)
+
+    def test_session_answer_format_roundtrip_and_validation(self):
+        url = "/api/v1/sessions/"
+        self.assertEqual(self.post(url, self.record).json()["answer_format"], "standard")
+        written = {**self.record, "record_id": str(uuid.uuid4()), "answer_format": "written"}
+        self.assertEqual(self.post(url, written).status_code, 201)
+        self.assertEqual({r["answer_format"] for r in self.client.get(url).json()["items"]}, {"standard", "written"})
+        self.assertEqual(self.post(url, {**written, "answer_format": "invalid"}).status_code, 400)
+        self.assertEqual(self.post(url, {**written, "category": "Reaction"}).status_code, 400)

@@ -11,6 +11,7 @@ class SessionResult(models.Model):
     date = models.DateField()
     category = models.CharField(max_length=20)
     difficulty = models.CharField(max_length=8)
+    answer_format = models.CharField(max_length=8, default='standard')
     total = models.PositiveSmallIntegerField()
     scored = models.PositiveSmallIntegerField()
     correct = models.PositiveSmallIntegerField()

@@ -20,13 +20,13 @@ function chart(points,metric){
  if(points.length>1)svg.append(svgNode('text',{x:w-r,y:h-13,'text-anchor':'end','font-size':12,fill:'#334155'},points.at(-1).date));
  box.append(svg);
 }
-export function setupDashboard(categories,onChange){for(const c of categories){const o=document.createElement('option');o.value=o.textContent=c;$('dashCategory').append(o)}for(let i=1;i<=20;i++){const o=document.createElement('option');o.value=o.textContent=i;$('dashCount').append(o)}for(const id of ['range','dashCategory','dashDifficulty','dashCount','from','to','trendMetric'])$(id).addEventListener('change',onChange)}
+export function setupDashboard(categories,onChange){for(const c of categories){const o=document.createElement('option');o.value=o.textContent=c;$('dashCategory').append(o)}for(let i=1;i<=20;i++){const o=document.createElement('option');o.value=o.textContent=i;$('dashCount').append(o)}for(const id of ['range','dashCategory','dashDifficulty','dashCount','dashFormat','from','to','trendMetric'])$(id).addEventListener('change',onChange)}
 export function renderDashboard(history){
- const range=$('range').value,from=$('from').value,to=$('to').value,category=$('dashCategory').value,difficulty=$('dashDifficulty').value,count=$('dashCount').value;
+ const range=$('range').value,from=$('from').value,to=$('to').value,category=$('dashCategory').value,difficulty=$('dashDifficulty').value,count=$('dashCount').value,format=$('dashFormat').value;
  $('customDates').hidden=range!=='custom';
- const rows=filterHistory(history,{range,category,difficulty,count,from,to});
+ const rows=filterHistory(history,{range,category,difficulty,count,format,from,to});
  const m=metrics(rows);
- $('dashStatus').textContent=range==='custom'&&from&&to&&from>to?'Start date must precede end date.':m.sessions+' matching sessions.'+(!category||!difficulty||!count?' Select a category, difficulty and task count for closer comparisons.':'');
+ $('dashStatus').textContent=range==='custom'&&from&&to&&from>to?'Start date must precede end date.':m.sessions+' matching sessions.'+(!category||!difficulty||!count||!format?' Select a category, difficulty, answer format and task count for closer comparisons.':'');
  $('metricRows').replaceChildren(...[['Accuracy (%)',m.accuracy],['Seconds per task',m.timing],['Reaction median (ms)',m.reaction]].map(([label,s])=>tr([label,number(s?.min),number(s?.max),number(s?.avg),s?.n??0])));
  const metric=$('trendMetric').value,points=dailyTrend(rows,metric);
  chart(points,metric);$('trendRows').replaceChildren(...points.map(p=>tr([p.date,number(p.value),p.n])));

@@ -7,6 +7,9 @@ IndexedDB holds local custom questions, aggregate session results and wellness c
 ## Limitations
 Logic and professional banks contain five questions per level (80 total across four banks); sessions are capped to available questions. Generated arithmetic, pattern, attention and memory exercises may repeat. No validated psychometrics or longitudinal clinical interpretation. Native Android, larger reviewed question banks, and accessibility testing are next steps.
 
+## Answer formats
+Choose Standard or Written recall before starting a session. Written recall converts ordinary built-in and personal MCQs to typed answers without changing the source questions, and works offline. Spatial prompts retain their arrows; grid, reaction, existing written and reflection tasks remain unchanged. Scoring uses the stored answer, ignoring case and surrounding spaces; alternative wording may not receive credit. This is recall practice, not semantic grading. Standard and written-recall sessions have separate baselines and difficulty suggestions; filter by answer format on the dashboard. Existing sessions are classified as standard. Account deployments must run Django migrations.
+
 ## Practice progress
 Difficulty suggestions are optional and use three recent matching completed sessions of at least five scored tasks. Baselines report medians of up to ten prior comparable sessions, excluding skips, personal questions and legacy results. These thresholds are product heuristics, not validated measures of mental state. Repeated questions can create practice effects.
 
