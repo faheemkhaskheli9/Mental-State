@@ -9,6 +9,8 @@ AI:[['What does ML stand for?','Machine learning',['Machine learning','Memory lo
 Programming:[['Python: len([1,2,3])?','3'],['Python: 7 // 2?','3'],['Average lookup complexity of a Python dict?','O(1)',['O(1)','O(n)','O(log n)']],['Python: what does a generator yield lazily?','Values',['Values','Threads','Processes']]],
 Medical:[['Which organ pumps blood?','Heart',['Heart','Liver']],['Which cells primarily carry oxygen?','Red blood cells',['Red blood cells','Platelets']],['Which hormone lowers blood glucose?','Insulin',['Insulin','Glucagon']],['Which acid-base disorder has primary low bicarbonate?','Metabolic acidosis',['Metabolic acidosis','Respiratory acidosis','Metabolic alkalosis']]]};
 export function shuffle(a,rng=Math.random){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// Return null for generated or personal categories, which have no fixed built-in bank.
+export function fixedBankSize(category,difficulty){const index=levels.indexOf(difficulty);return Object.hasOwn(facts,category)&&index>=0?1+extra[category][index].length:null}
 export function questions(category,difficulty,count,custom=[],rng=Math.random){
 if(!categories.includes(category)||!levels.includes(difficulty)||!Number.isInteger(count)||count<1||count>20)throw Error('Invalid session settings');
 const n=levels.indexOf(difficulty)+1;
