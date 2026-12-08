@@ -47,11 +47,11 @@ try{
  await page.locator('#answer').fill('ISLAMABAD CITY');
  await page.locator('#submit').click();
  await page.waitForSelector('#result',{state:'visible'});
- assert.match(await page.locator('#summary').textContent,/1 \/ 1 correct/);
+ assert.match(await page.locator('#summary').textContent(),/1 \/ 1 correct/);
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
  await page.locator('#dashFormat').selectOption('written');
- assert.match(await page.locator('#history').textContent,/Written recall/);
+ assert.match(await page.locator('#history').textContent(),/Written recall/);
  assert.equal(await page.locator('#history li').count(),1);
  await page.locator('#wellnessDate').fill(new Date().toISOString().slice(0,10));
  await page.locator('#sleep').fill('7');
