@@ -11,18 +11,48 @@ Medical:[['Which organ pumps blood?','Heart',['Heart','Liver']],['Which cells pr
 export function shuffle(a,rng=Math.random){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 // Return null for generated or personal categories, which have no fixed built-in bank.
 export function fixedBankSize(category,difficulty){const index=levels.indexOf(difficulty);return Object.hasOwn(facts,category)&&index>=0?1+extra[category][index].length:null}
-export function questions(category,difficulty,count,custom=[],rng=Math.random){
+// Stable identifiers for public built-in prompts only; no personal content is encoded.
+function bankId(question){
+ let hash=2166136261;
+ for(const ch of question.category+'\u0000'+question.difficulty+'\u0000'+question.prompt){hash=Math.imul(hash^ch.codePointAt(0),16777619)}
+ return (hash>>>0).toString(16).padStart(8,'0');
+}
+// Only completed, retained sessions with recorded IDs contribute; both answer formats share recency.
+export function recentBankUsage(history,category,difficulty){
+ const usage=new Map();let age=0;
+ for(const row of history){
+  if(row?.category!==category||row.difficulty!==difficulty||!Array.isArray(row.question_ids)||!row.question_ids.length)continue;
+  for(const id of row.question_ids.slice(0,20))if(typeof id==='string'&&/^[0-9a-f]{8}$/.test(id)&&!usage.has(id))usage.set(id,age);
+  if(++age===5)break;
+ }
+ return usage;
+}
+function sampleGenerated(count,make){
+ const seen=new Set(),out=[];
+ for(let i=0;i<count;i++){
+  let item,key;
+  // Bounded retries guarantee completion even with a constant RNG or a tiny task space.
+  for(let attempt=0;attempt<12;attempt++){
+   item=make();key=JSON.stringify([item.prompt,item.stimulus??null,item.arrow??null,item.cells??null]);
+   if(!seen.has(key))break;
+  }
+  seen.add(key);out.push(item);
+ }
+ return out;
+}
+export function questions(category,difficulty,count,custom=[],rng=Math.random,usage=new Map()){
 if(!categories.includes(category)||!levels.includes(difficulty)||!Number.isInteger(count)||count<1||count>20)throw Error('Invalid session settings');
 const n=levels.indexOf(difficulty)+1;
 if(category==='Personal')return shuffle(custom.filter(x=>x.difficulty===difficulty),rng).slice(0,count);
-if(facts[category]){let [p,a,o]=facts[category][n-1];const bank=[q(category,difficulty,p,a,o),...extra[category][n-1].map(line=>{const [prompt,answer,...wrong]=line.split('|');return q(category,difficulty,prompt,answer,[answer,...wrong])})];return shuffle(bank,rng).slice(0,count)}
-if(visualCategories.includes(category))return Array.from({length:count},()=>visualTask(category,difficulty,n,rng));
-let out=[];for(let i=0;i<count;i++){let a=1+Math.floor(rng()*10*n),b=2+Math.floor(rng()*5*n);
-if(category==='Arithmetic')out.push(q(category,difficulty,n<3?a+' + '+b:a+' × '+b,String(n<3?a+b:a*b)));
-if(category==='Pattern')out.push(q(category,difficulty,[a,a+b,a+2*b,a+3*b].join(', ')+', ?',String(a+4*b)));
-if(category==='Memory'){let code=Array.from({length:n+3},()=>Math.floor(rng()*10)).join('');out.push({...q(category,difficulty,'Enter the digits you memorized',code),stimulus:code})}
-if(category==='Attention'){let chars=Array.from({length:8+n*4},()=>rng()<.3?'A':'B').join(' ');out.push(q(category,difficulty,'Count A: '+chars,String(chars.split(' ').filter(x=>x==='A').length)))}
-}return out}
+if(facts[category]){let [p,a,o]=facts[category][n-1];const bank=[q(category,difficulty,p,a,o),...extra[category][n-1].map(line=>{const [prompt,answer,...wrong]=line.split('|');return q(category,difficulty,prompt,answer,[answer,...wrong])})];return shuffle(bank.map(item=>({...item,bankId:bankId(item)})),rng).sort((a,b)=>(usage.get(b.bankId)??5)-(usage.get(a.bankId)??5)).slice(0,count)}
+if(category==='Reaction')return Array.from({length:count},()=>visualTask(category,difficulty,n,rng));
+if(visualCategories.includes(category))return sampleGenerated(count,()=>visualTask(category,difficulty,n,rng));
+return sampleGenerated(count,()=>{let a=1+Math.floor(rng()*10*n),b=2+Math.floor(rng()*5*n);
+if(category==='Arithmetic')return q(category,difficulty,n<3?a+' + '+b:a+' × '+b,String(n<3?a+b:a*b));
+if(category==='Pattern')return q(category,difficulty,[a,a+b,a+2*b,a+3*b].join(', ')+', ?',String(a+4*b));
+if(category==='Memory'){let code=Array.from({length:n+3},()=>Math.floor(rng()*10)).join('');return {...q(category,difficulty,'Enter the digits you memorized',code),stimulus:code}}
+if(category==='Attention'){let chars=Array.from({length:8+n*4},()=>rng()<.3?'A':'B').join(' ');return q(category,difficulty,'Count A: '+chars,String(chars.split(' ').filter(x=>x==='A').length))}
+})}
 export const convertibleCategories=['Logic','AI','Programming','Medical','Spatial','Personal'];
 // Convert copies of MCQs only; preserve the source bank and all interactive tasks.
 export function convertChoices(items){return items.map(item=>{if(item.kind!=='choice')return item;const {options,...rest}=item;return {...rest,kind:'text'}})}

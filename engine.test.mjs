@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {questions,grade,summarize,categories,levels,convertChoices,convertibleCategories,fixedBankSize,validateAliases,reviewItem} from './engine.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {questions,grade,summarize,categories,levels,convertChoices,convertibleCategories,fixedBankSize,validateAliases,reviewItem,recentBankUsage} from './engine.mjs';
 test('all built-in category levels produce valid tasks',()=>{for(let c of categories.filter(c=>c!=='Personal'))for(let d of levels){let rows=questions(c,d,5);assert.ok(rows.length);for(let q of rows)if(q.kind!=='reaction')assert.equal(grade(q,q.answer),true)}});
 test('reflection is unscored',()=>assert.equal(grade({kind:'reflection'},'anything'),null));
 test('invalid count rejected',()=>assert.throws(()=>questions('AI','easy',0)));
@@ -21,3 +21,36 @@ test('custom aliases reject duplicates, options, empty values, oversized values 
 test('review explains generated answers and retains grading outcome',()=>{const q=questions('Arithmetic','easy',1,[],()=>0)[0];const r=reviewItem(q,{correct:false},'99');assert.equal(r.status,'Incorrect');assert.equal(r.expected,q.answer);assert.equal(r.submitted,'99');assert.match(r.explanation,/ = /);assert.equal(reviewItem(q,{skipped:true},'secret').submitted,undefined)});
 test('review handles spatial, visual, reaction and private tasks without leaking reflections',()=>{const q=questions('Visual','easy',1,[],()=>0)[0];assert.equal(reviewItem(q,{correct:true},'0').expected,'Row 1, column 1');assert.equal(reviewItem(q,{correct:true},'0').submitted,'Row 1, column 1');const s=questions('Spatial','easy',1,[],()=>0)[0];assert.match(reviewItem(s,{correct:true},s.answer).prompt,/Starting arrow: Up/);const reaction=reviewItem({kind:'reaction',prompt:'Wait'},{correct:false,early:true},'secret');assert.equal(reaction.status,'Too early');assert.equal(reaction.expected,undefined);assert.equal(reaction.submitted,undefined);const personal={category:'Personal',kind:'text',prompt:'Private',answer:'expected',aliases:['alt']};assert.equal(reviewItem(personal,{correct:false},'secret').submitted,undefined);const reflection=reviewItem({...personal,kind:'reflection'},{correct:null},'secret');assert.equal(reflection.expected,undefined);assert.equal(reflection.submitted,undefined);assert.equal(reflection.alternatives,undefined)});
 test('curated review notes exist and aggregates contain no review data',()=>{let count=0;for(const c of ['Logic','AI','Programming','Medical'])for(const d of levels)for(const q of questions(c,d,20)){const review=reviewItem(q,{correct:true},q.answer);if(review.explanation)count++;assert.equal(review.expected,q.answer);assert.deepEqual(summarize([{correct:true,seconds:2,review}]),{total:1,scored:1,correct:1,seconds:2})}assert.equal(count,25)});
+
+test('fixed banks prefer unseen and then least recently used questions across answer formats',()=>{
+ const first=questions('AI','easy',5,[],()=>0.4);
+ const history=[{category:'AI',difficulty:'easy',answer_format:'standard',question_ids:first.map(q=>q.bankId)}];
+ const second=questions('AI','easy',5,[],()=>0.4,recentBankUsage(history,'AI','easy'));
+ assert.equal(second.length,5);assert.ok(second.every(q=>!first.some(p=>p.bankId===q.bankId)));
+ history.unshift({category:'AI',difficulty:'easy',answer_format:'written',question_ids:second.map(q=>q.bankId)});
+ const third=questions('AI','easy',5,[],()=>0.4,recentBankUsage(history,'AI','easy'));
+ assert.deepEqual(new Set(third.map(q=>q.bankId)),new Set(first.map(q=>q.bankId)));
+ assert.deepEqual(convertChoices(first).map(q=>q.bankId),first.map(q=>q.bankId));
+});
+test('recency ignores unrelated and legacy sessions and bounds the matching window',()=>{
+ const rows=Array.from({length:6},(_,i)=>({category:'Logic',difficulty:'easy',question_ids:[String(i).padStart(8,'0')]}));
+ const usage=recentBankUsage([{category:'AI',difficulty:'easy',question_ids:['aaaaaaaa']},{category:'Logic',difficulty:'hard',question_ids:['bbbbbbbb']},{category:'Logic',difficulty:'easy'},...rows],'Logic','easy');
+ assert.equal(usage.size,5);assert.equal(usage.get('00000000'),0);assert.equal(usage.get('00000004'),4);assert.equal(usage.has('00000005'),false);
+});
+test('fixed question identifiers are stable and unique and never assigned to personal tasks',()=>{
+ const ids=[];
+ for(const c of ['Logic','AI','Programming','Medical'])for(const d of levels){
+  const a=questions(c,d,20,[],()=>0.1),b=questions(c,d,20,[],()=>0.9);
+  assert.deepEqual(new Set(a.map(q=>q.bankId)),new Set(b.map(q=>q.bankId)));ids.push(...a.map(q=>q.bankId));
+ }
+ assert.equal(new Set(ids).size,160);
+ assert.equal(questions('Personal','easy',1,[{difficulty:'easy',prompt:'secret'}])[0].bankId,undefined);
+});
+test('generated tasks retry duplicates but do not hang on a constant RNG',()=>{
+ let calls=0;const rng=()=>{calls++;return calls<=4?0:calls%2===1?0.9:0};
+ const items=questions('Arithmetic','easy',2,[],rng);
+ assert.notEqual(items[0].prompt,items[1].prompt);
+ for(const c of ['Arithmetic','Pattern','Memory','Attention','Spatial','Visual','Reaction']){
+  const rows=questions(c,'easy',20,[],()=>0);assert.equal(rows.length,20);assert.ok(rows.every(q=>q.bankId===undefined));
+ }
+});

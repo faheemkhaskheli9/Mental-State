@@ -65,6 +65,23 @@ try{
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
  assert.match(await page.locator('#wellnessRows').textContent(),/7/);
+ // Confirm fixed-bank rotation survives an offline reload and ignores answer format.
+ async function collectLogic(format){
+  await page.locator('#category').selectOption('Logic');
+  await page.locator('#difficulty').selectOption('easy');
+  await page.locator('#answerFormat').selectOption(format);
+  await page.locator('#count').fill('5');
+  await page.locator('#start').click();
+  const prompts=[];
+  for(let i=0;i<5;i++){prompts.push(await page.locator('#prompt').textContent());await page.locator('#skip').click()}
+  await page.waitForSelector('#result',{state:'visible'});
+  return prompts;
+ }
+ const firstLogic=await collectLogic('standard');
+ await page.reload();
+ await page.waitForSelector('#setup',{state:'visible'});
+ const secondLogic=await collectLogic('written');
+ assert.equal(new Set([...firstLogic,...secondLogic]).size,10);
  assert.deepEqual(errors,[]);
  console.log('Offline reload, scoring, persistent history and wellness passed');
 }finally{await browser?.close();server.kill()}
