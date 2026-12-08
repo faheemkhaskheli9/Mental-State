@@ -1,0 +1,42 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+const server=spawn('python',['-m','http.server','8765','--bind','127.0.0.1','--directory','dist/offline'],{stdio:'ignore'});
+let browser;
+const url='http://127.0.0.1:8765/';
+try{
+ for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
+ browser=await chromium.launch({headless:true});
+ const context=await browser.newContext();
+ const page=await context.newPage();
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(url);
+ await page.waitForFunction(()=>document.querySelector('#pwaStatus').textContent.includes('Offline files are ready'));
+ await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+ await page.waitForSelector('#setup',{state:'visible'});
+ await page.locator('#category').selectOption('Arithmetic');
+ await page.locator('#count').fill('1');
+ await page.locator('#start').click();
+ const prompt=await page.locator('#prompt').textContent();
+ const numbers=prompt.match(/\d+/g).map(Number);
+ await page.locator('#answer').fill(String(numbers[0]+numbers[1]));
+ await page.locator('#submit').click();
+ await page.waitForSelector('#result',{state:'visible'});
+ assert.match(await page.locator('#summary').textContent(),/1 \/ 1 correct/);
+ const cachesBefore=await page.evaluate(async()=>{const keys=await caches.keys();return (await Promise.all(keys.map(async k=>(await (await caches.open(k)).keys()).map(r=>r.url)))).flat()});
+ assert.ok(cachesBefore.some(u=>u.endsWith('/index.html')));
+ assert.ok(cachesBefore.every(u=>!u.includes('/api/')&&!u.includes('/accounts/')&&!u.endsWith('/sync.mjs')));
+ await context.setOffline(true);
+ await page.reload();
+ await page.waitForSelector('#setup',{state:'visible'});
+ assert.match(await page.locator('#history').textContent(),/1\/1 scored correctly/);
+ await page.locator('#wellnessDate').fill(new Date().toISOString().slice(0,10));
+ await page.locator('#sleep').fill('7');
+ await page.locator('#wellnessForm button[type="submit"], #wellnessForm button:not([type])').first().click();
+ await page.waitForFunction(()=>document.querySelector('#wellnessStatus').textContent.includes('saved'));
+ await page.reload();
+ await page.waitForSelector('#setup',{state:'visible'});
+ assert.match(await page.locator('#wellnessRows').textContent(),/7/);
+ assert.deepEqual(errors,[]);
+ console.log('Offline reload, scoring, persistent history and wellness passed');
+}finally{await browser?.close();server.kill()}

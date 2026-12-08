@@ -2,16 +2,18 @@
 from pathlib import Path
 import argparse
 import shutil
+from pwa import GENERATED, REGISTRATION, generate
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = (
     "index.html", "app.mjs", "mode.mjs", "engine.mjs", "question-bank.mjs",
     "progress.mjs", "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs",
-    "wellness.mjs", "wellness-ui.mjs", "local-store.mjs",
+    "wellness.mjs", "wellness-ui.mjs", "local-store.mjs", REGISTRATION,
 )
 CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
        "img-src 'self' data:; font-src 'self'; connect-src 'none'; "
-       "form-action 'none'; base-uri 'none'; object-src 'none'")
+       "form-action 'none'; base-uri 'none'; object-src 'none'; "
+       "worker-src 'self'; manifest-src 'self'")
 
 def build(output):
     output = Path(output).resolve()
@@ -30,7 +32,11 @@ def build(output):
     end = html.index('</p>', start) + len('</p>')
     html = html[:start] + '<p id="accountLinks" hidden></p>' + html[end:]
     html = html.replace("<head>", '<head><meta http-equiv="Content-Security-Policy" content="' + CSP + '">', 1)
+    html = html.replace("</head>", '<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><meta name="theme-color" content="#164e63"></head>')
+    html = html.replace("</main>", '<section><h2>Offline installation</h2><p id="pwaStatus" role="status">Preparing offline files…</p><button id="installApp" hidden>Install app</button></section></main>')
+    html = html.replace("</body>", '<script type="module" src="./pwa-register.mjs"></script></body>')
     (output / "index.html").write_text(html, encoding="utf-8")
+    generate(output, ASSETS)
     return output
 
 if __name__ == "__main__":

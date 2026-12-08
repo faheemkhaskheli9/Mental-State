@@ -2,12 +2,15 @@ import tempfile
 import unittest
 from pathlib import Path
 from build_offline import ASSETS, build
+from pwa import GENERATED
+import json
+import struct
 
 class OfflineBuildTests(unittest.TestCase):
     def test_bundle_has_only_runtime_assets(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = build(Path(tmp) / "offline")
-            self.assertEqual({p.name for p in out.iterdir()}, set(ASSETS))
+            self.assertEqual({p.name for p in out.iterdir()}, set(ASSETS) | set(GENERATED))
             html = (out / "index.html").read_text()
             self.assertIn("connect-src 'none'", html)
             self.assertIn("form-action 'none'", html)
@@ -16,6 +19,24 @@ class OfflineBuildTests(unittest.TestCase):
             self.assertNotIn("/?mode=account", html)
             self.assertFalse((out / "sync.mjs").exists())
             self.assertTrue((out / "local-store.mjs").exists())
+
+    def test_pwa_manifest_icons_and_cache_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = build(Path(tmp) / "a")
+            b = build(Path(tmp) / "b")
+            manifest = json.loads((a / "manifest.webmanifest").read_text())
+            self.assertEqual(manifest["start_url"], "./")
+            self.assertEqual(manifest["scope"], "./")
+            self.assertEqual(manifest["display"], "standalone")
+            for size in (192, 512):
+                data = (a / f"icon-{size}.png").read_bytes()
+                self.assertEqual(struct.unpack(">II", data[16:24]), (size,size))
+            worker = (a / "sw.js").read_text()
+            self.assertEqual(worker, (b / "sw.js").read_text())
+            self.assertNotIn('"sync.mjs"', worker)
+            self.assertNotIn('"sw.js"', worker)
+            self.assertNotIn("__VERSION__", worker)
+            self.assertIn("worker-src 'self'", (a / "index.html").read_text())
 
     def test_nonempty_output_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
