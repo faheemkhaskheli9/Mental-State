@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createLocalStore} from './android/native-store.mjs';
+const make=()=>{let state={revision:0,history:[],custom:[],checkins:[]};return {load:()=>JSON.stringify({ok:true,state}),replace:(raw,revision)=>{if(Number(revision)!==state.revision)return '{"ok":false}';state={...JSON.parse(raw),revision:state.revision+1};return JSON.stringify({ok:true,state})}}};
+test('native storage round trip and erase',async()=>{const bridge=make(),s=await createLocalStore({bridge});await s.load();await s.saveSession({record_id:'s'});await s.saveQuestion({record_id:'q'});await s.saveCheckin({date:'2026-12-07',sleep:7});const t=await createLocalStore({bridge});assert.equal((await t.load()).history.length,1);await t.eraseCheckins();assert.equal((await t.load()).checkins.length,0);await t.erase();assert.equal((await t.load()).custom.length,0)});
+test('native store rejects stale revisions and missing bridge',async()=>{const bridge=make(),a=await createLocalStore({bridge}),b=await createLocalStore({bridge});await a.load();await b.load();await a.saveSession({record_id:'a'});await assert.rejects(b.erase(),/changed/);await assert.rejects(createLocalStore({bridge:null}),/unavailable/)});

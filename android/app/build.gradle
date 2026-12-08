@@ -1,0 +1,33 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.mentalstate.journal'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.mentalstate.journal'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/journalAssets')
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+def assetDir = layout.buildDirectory.dir('generated/journalAssets')
+tasks.register('generateJournalAssets', Exec) {
+    def repo = rootProject.projectDir.parentFile
+    workingDir repo
+    inputs.files(fileTree(repo) { include '*.mjs', 'index.html', 'scripts/*.py', 'android/native-store.mjs' })
+    outputs.dir(assetDir)
+    doFirst { delete(assetDir.get().asFile) }
+    commandLine 'python3', 'scripts/build_android.py', '--output', assetDir.get().asFile.absolutePath
+}
+tasks.named('preBuild').configure { dependsOn 'generateJournalAssets' }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+}

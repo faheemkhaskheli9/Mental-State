@@ -1,0 +1,19 @@
+import tempfile
+import unittest
+from pathlib import Path
+from build_android import build
+
+class AndroidBuildTests(unittest.TestCase):
+    def test_android_is_native_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=build(Path(d)/"assets")
+            self.assertIn("JournalNative",(out/"local-store.mjs").read_text())
+            self.assertIn("SQLite",(out/"app.mjs").read_text())
+            html=(out/"index.html").read_text()
+            self.assertIn("connect-src 'none'",html)
+            self.assertNotIn("/accounts/login/",html)
+            for name in ("sync.mjs","sw.js","pwa-register.mjs","manifest.webmanifest"):
+                self.assertFalse((out/name).exists())
+
+if __name__=="__main__":
+    unittest.main()
