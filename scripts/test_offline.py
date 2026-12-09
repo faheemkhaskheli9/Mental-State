@@ -19,6 +19,7 @@ class OfflineBuildTests(unittest.TestCase):
             self.assertNotIn("/?mode=account", html)
             self.assertFalse((out / "sync.mjs").exists())
             self.assertTrue((out / "local-store.mjs").exists())
+            self.assertTrue((out / "backup.mjs").exists())
 
     def test_pwa_manifest_icons_and_cache_version(self):
         with tempfile.TemporaryDirectory() as tmp:

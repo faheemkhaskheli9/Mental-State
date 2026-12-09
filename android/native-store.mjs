@@ -18,6 +18,8 @@ export async function createLocalStore({bridge=globalThis.JournalNative}={}){
  }
  const put=(rows,row,key)=>[row,...rows.filter(r=>r[key]!==row[key])];
  return {load,
+  async backupSnapshot(){const state=decode(bridge.load());if(state.revision!==revision)throw Error('Journal changed. Refresh before retrying.');return state},
+  replaceJournal:snapshot=>change(()=>({history:snapshot.history,custom:snapshot.custom,checkins:snapshot.checkins})),
   saveSession:row=>change(s=>({...s,history:put(s.history,row,'record_id')})),
   saveQuestion:row=>change(s=>({...s,custom:put(s.custom,row,'record_id')})),
   saveCheckin:row=>change(s=>({...s,checkins:put(s.checkins,row,'date')})),

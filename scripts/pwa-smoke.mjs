@@ -82,6 +82,33 @@ try{
  await page.waitForSelector('#setup',{state:'visible'});
  const secondLogic=await collectLogic('written');
  assert.equal(new Set([...firstLogic,...secondLogic]).size,10);
+ // Backup, erase and restore entirely offline.
+ const pass='offline integration backup passphrase';
+ await page.locator('#backupPass').fill(pass);
+ await page.locator('#backupConfirm').fill(pass);
+ await page.locator('#backupExport').click();
+ await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('Encrypted backup created'));
+ const backup=await page.locator('#backupText').inputValue();
+ assert.equal(JSON.parse(backup).format,'mental-state-backup-v1');
+ assert.ok(!backup.includes('Capital of Pakistan'));
+ page.once('dialog',d=>d.accept());
+ await page.locator('#erase').click();
+ await page.waitForFunction(()=>document.querySelector('#history li')===null&&document.querySelector('#customList li')===null);
+ await page.locator('#backupText').fill(backup);
+ await page.locator('#backupPass').fill('wrong offline passphrase');
+ await page.locator('#backupRestore').click();
+ await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('could not be opened'));
+ assert.equal(await page.locator('#history li').count(),0);
+ await page.locator('#backupPass').fill(pass);
+ page.once('dialog',d=>d.accept());
+ await page.locator('#backupRestore').click();
+ await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('backup restored'));
+ await page.reload();
+ await page.waitForSelector('#setup',{state:'visible'});
+ await page.locator('#dashFormat').selectOption('');
+ assert.equal(await page.locator('#history li').count(),4);
+ assert.match(await page.locator('#customList').textContent(),/Capital of Pakistan/);
+ assert.match(await page.locator('#wellnessRows').textContent(),/7/);
  assert.deepEqual(errors,[]);
  console.log('Offline reload, scoring, persistent history and wellness passed');
 }finally{await browser?.close();server.kill()}

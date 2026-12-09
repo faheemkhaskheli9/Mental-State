@@ -9,6 +9,7 @@ class AndroidBuildTests(unittest.TestCase):
             out=build(Path(d)/"assets")
             self.assertIn("JournalNative",(out/"local-store.mjs").read_text())
             self.assertIn("SQLite",(out/"app.mjs").read_text())
+            self.assertTrue((out/"backup.mjs").exists())
             html=(out/"index.html").read_text()
             self.assertIn("connect-src 'none'",html)
             self.assertNotIn("/accounts/login/",html)

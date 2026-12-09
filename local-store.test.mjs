@@ -39,3 +39,5 @@ test('cleanup failure does not overwrite committed snapshot',async()=>{
  f.storage.removeItem=()=>{throw Error('blocked')};await assert.rejects(createLocalStore(f),/blocked/);
  f.storage.removeItem=original;const s=await createLocalStore(f);assert.equal((await s.load()).history.length,1);assert.equal(f.data.size,0);s.close();
 });
+
+test('backup snapshot and replacement are revision guarded and atomic',async()=>{const f=fixture(),a=await createLocalStore(f),b=await createLocalStore(f);await a.saveSession({record_id:'s'});const snapshot=await a.backupSnapshot();await assert.rejects(b.backupSnapshot(),/another tab/);await assert.rejects(b.replaceJournal({history:[],custom:[],checkins:[]}),/another tab/);await a.erase();const restored=await a.replaceJournal(snapshot);assert.equal(restored.history[0].record_id,'s');assert.equal(restored.revision,3);assert.deepEqual((await a.load()).history,snapshot.history);a.close();b.close()});

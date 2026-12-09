@@ -53,6 +53,8 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
  const put=(rows,row,key)=>[row,...rows.filter(r=>r[key]!==row[key])];
  return {
   async load(){const state=await transaction(db,'readonly',current=>{if(!current)throw Error('Local journal missing.');return {state:current}});revision=state.revision;return state},
+  async backupSnapshot(){return transaction(db,'readonly',current=>{if(!current||current.revision!==revision)throw Error('Journal changed in another tab. Refresh before retrying.');return {state:current}})},
+  replaceJournal:snapshot=>change(()=>({history:snapshot.history,custom:snapshot.custom,checkins:snapshot.checkins})),
   saveSession:row=>change(s=>({...s,history:put(s.history,row,'record_id')})),
   saveQuestion:row=>change(s=>({...s,custom:put(s.custom,row,'record_id')})),
   saveCheckin:row=>change(s=>({...s,checkins:put(s.checkins,row,'date')})),
