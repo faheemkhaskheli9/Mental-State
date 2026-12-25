@@ -11,6 +11,8 @@ class AndroidBuildTests(unittest.TestCase):
             self.assertIn("SQLite",(out/"app.mjs").read_text())
             self.assertTrue((out/"backup.mjs").exists())
             html=(out/"index.html").read_text()
+            self.assertIn("encrypted in the app's private storage",html)
+            self.assertNotIn("unencrypted in this browser",html)
             self.assertIn("connect-src 'none'",html)
             self.assertNotIn("/accounts/login/",html)
             for name in ("sync.mjs","sw.js","pwa-register.mjs","manifest.webmanifest"):

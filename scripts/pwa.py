@@ -65,7 +65,8 @@ self.addEventListener('fetch', event => {
   const request=event.request;
   if(request.method!=='GET') return;
   const url=new URL(request.url);
-  if(url.origin!==new URL(ROOT).origin || url.search || url.hash) return;
+  if(url.origin!==new URL(ROOT).origin || url.search) return;
+  url.hash='';
   const key=url.href===ROOT?INDEX:url.href;
   if(!ASSETS.has(key)) return; // Never intercept account routes, APIs or arbitrary files.
   event.respondWith((async()=>{

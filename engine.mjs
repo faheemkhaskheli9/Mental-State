@@ -57,6 +57,8 @@ export const convertibleCategories=['Logic','AI','Programming','Medical','Spatia
 // Convert copies of MCQs only; preserve the source bank and all interactive tasks.
 export function convertChoices(items){return items.map(item=>{if(item.kind!=='choice')return item;const {options,...rest}=item;return {...rest,kind:'text'}})}
 const normalizeAnswer=value=>value.trim().toLowerCase();
+// Grading ignores case, so options differing only by case would be indistinguishable.
+export function validChoices(options,answer){return options.length>=2&&options.length<=20&&new Set(options.map(normalizeAnswer)).size===options.length&&options.includes(answer)}
 export function validateAliases(aliases,answer,options=[],kind='text'){
  if(!Array.isArray(aliases)||aliases.length>10||(kind==='reflection'&&aliases.length))throw Error('Provide at most 10 alternative answers for scored questions.');
  const seen=new Set([answer,...options].filter(v=>typeof v==='string').map(normalizeAnswer));

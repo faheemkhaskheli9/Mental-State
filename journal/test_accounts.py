@@ -55,3 +55,12 @@ class AccountTests(TestCase):
         self.assertFalse(get_user_model().objects.filter(pk=user.pk).exists())
         self.assertEqual(list(Checkin.objects.values_list("owner_id", flat=True)), [other.pk])
         self.assertEqual(self.client.get("/api/v1/me/").status_code, 401)
+
+    def test_referrer_policy_keeps_origin_on_form_posts(self):
+        # Browsers send "Origin: null" under "no-referrer", which CSRF validation rejects.
+        self.assertEqual(self.client.get("/accounts/login/")["Referrer-Policy"], "same-origin")
+
+    @override_settings(SECURE_SSL_REDIRECT=True, SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"))
+    def test_trusted_proxy_https_does_not_redirect(self):
+        self.assertEqual(self.client.get("/accounts/login/").status_code, 301)
+        self.assertEqual(self.client.get("/accounts/login/", HTTP_X_FORWARDED_PROTO="https").status_code, 200)

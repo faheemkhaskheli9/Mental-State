@@ -11,13 +11,15 @@ import org.json.JSONException;
 
 final class JournalDatabase extends SQLiteOpenHelper {
     private static final String TABLE = "journal";
+    private static final int CHUNK = 250_000;
     private static final String EMPTY = "{\"history\":[],\"custom\":[],\"checkins\":[]}";
     JournalDatabase(Context context) { super(context, "mental-state.db", null, 2); }
 
     @Override public void onConfigure(SQLiteDatabase db) {
         super.onConfigure(db);
         // Best-effort removal of obsolete SQLite page content, not forensic erasure.
-        db.execSQL("PRAGMA secure_delete=ON");
+        // This PRAGMA returns a row, which execSQL rejects on some Android versions.
+        try (Cursor cursor = db.rawQuery("PRAGMA secure_delete=ON", null)) { cursor.moveToFirst(); }
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -30,13 +32,8 @@ final class JournalDatabase extends SQLiteOpenHelper {
         if (oldVersion != 1 || newVersion != 2)
             throw new IllegalStateException("Unsupported database upgrade");
         // SQLiteOpenHelper wraps the migration and version change in a transaction.
-        long revision;
-        String plaintext;
-        try (Cursor cursor = db.query(TABLE, new String[]{"revision","payload"}, "id=1", null, null, null, null)) {
-            if (!cursor.moveToFirst()) throw new IllegalStateException("Journal missing");
-            revision = cursor.getLong(0);
-            plaintext = cursor.getString(1);
-        }
+        long revision = revision(db);
+        String plaintext = payload(db);
         try {
             JSONObject state = new JSONObject(plaintext);
             for (String key : new String[]{"history","custom","checkins"}) state.getJSONArray(key);
@@ -49,14 +46,31 @@ final class JournalDatabase extends SQLiteOpenHelper {
             throw new IllegalStateException("Journal migration failed");
     }
 
-    private JSONObject read(SQLiteDatabase db) throws JSONException {
-        try (Cursor cursor = db.query(TABLE, new String[]{"revision","payload"}, "id=1", null, null, null, null)) {
+    private static long revision(SQLiteDatabase db) {
+        try (Cursor cursor = db.query(TABLE, new String[]{"revision"}, "id=1", null, null, null, null)) {
             if (!cursor.moveToFirst()) throw new IllegalStateException("Journal missing");
-            long revision = cursor.getLong(0);
-            JSONObject state = new JSONObject(JournalCipher.decrypt(cursor.getString(1), revision));
-            state.put("revision", revision);
-            return state;
+            return cursor.getLong(0);
         }
+    }
+
+    // A row larger than CursorWindow (about 2 MB) cannot be read at once, so read it in parts.
+    private static String payload(SQLiteDatabase db) {
+        StringBuilder text = new StringBuilder();
+        for (long start = 1; ; start += CHUNK) {
+            try (Cursor cursor = db.rawQuery("SELECT substr(payload," + start + "," + CHUNK + ") FROM journal WHERE id=1", null)) {
+                if (!cursor.moveToFirst()) throw new IllegalStateException("Journal missing");
+                String part = cursor.getString(0);
+                if (part.isEmpty()) return text.toString();
+                text.append(part);
+            }
+        }
+    }
+
+    private JSONObject read(SQLiteDatabase db) throws JSONException {
+        long revision = revision(db);
+        JSONObject state = new JSONObject(JournalCipher.decrypt(payload(db), revision));
+        state.put("revision", revision);
+        return state;
     }
 
     synchronized JSONObject load() throws JSONException { return read(getReadableDatabase()); }

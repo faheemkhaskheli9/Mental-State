@@ -52,6 +52,15 @@ public class JournalDatabaseTest {
         assertEquals(0,db.load().getJSONArray("history").length());
     }
 
+    @Test public void storesJournalLargerThanCursorWindow() throws Exception {
+        char[] filler = new char[3_000_000];
+        java.util.Arrays.fill(filler, 'x');
+        String large = "{\"history\":[{\"note\":\"" + new String(filler) + "\"}],\"custom\":[],\"checkins\":[]}";
+        assertEquals(1,db.replace(large,0).getLong("revision"));
+        assertEquals(filler.length,db.load().getJSONArray("history").getJSONObject(0).getString("note").length());
+        assertEquals(2,db.replace(PAYLOAD,1).getLong("revision"));
+    }
+
     @Test public void invalidPayloadDoesNotChangeDatabase() throws Exception {
         try { db.replace("{\"history\":[1],\"custom\":[],\"checkins\":[]}",0); fail("invalid row accepted"); } catch(org.json.JSONException expected){}
         assertEquals(0,db.load().getLong("revision"));

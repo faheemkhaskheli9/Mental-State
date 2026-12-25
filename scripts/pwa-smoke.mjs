@@ -34,6 +34,10 @@ try{
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
  assert.match(await page.locator('#history').textContent(),/1\/1 scored correctly/);
+ // In-page fragments must not bypass the offline cache.
+ await page.goto(url+'#journal');
+ await page.reload();
+ await page.waitForSelector('#setup',{state:'visible'});
  await page.locator('#customPrompt').fill('Capital of Pakistan?');
  await page.locator('#kind').selectOption('choice');
  await page.locator('#options').fill('Islamabad\nKarachi');
