@@ -18,6 +18,14 @@ from .models import SessionResult, Checkin, CustomQuestion
 ASSETS = frozenset(("index.html", "app.mjs", "engine.mjs", "question-bank.mjs", "progress.mjs",
                     "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs", "mode.mjs", "lock-ui.mjs", "local-store.mjs", "backup.mjs"))
 
+STYLE = re.compile(r"<style>(.*?)</style>", re.S)
+
+@require_GET
+def stylesheet(request):
+    """The journal's own styles, so the account pages always match it."""
+    css = "".join(STYLE.findall((settings.BASE_DIR / "index.html").read_text(encoding="utf-8")))
+    return HttpResponse(css, content_type="text/css; charset=utf-8")
+
 @require_GET
 def frontend(request, name):
     if name not in ASSETS:
@@ -29,7 +37,7 @@ def frontend(request, name):
         html = html.replace("Local entries are encrypted in this browser.", "Local entries are encrypted in this browser; account entries are stored on the server.")
         response = HttpResponse(html, content_type="text/html; charset=utf-8")
         hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(css.encode()).digest()).decode() + "'"
-                          for css in re.findall(r"<style>(.*?)</style>", html, re.S))
+                          for css in STYLE.findall(html))
         response["Content-Security-Policy"] = policy(style_src=hashes or "'none'")
         return response
     return FileResponse((settings.BASE_DIR / name).open("rb"),

@@ -1,5 +1,5 @@
 POLICY = {
-    "default-src": "'none'", "script-src": "'self'", "style-src": "'none'", "img-src": "'self' data:",
+    "default-src": "'none'", "script-src": "'self'", "style-src": "'self'", "img-src": "'self' data:",
     "connect-src": "'self'", "form-action": "'self'", "base-uri": "'none'", "frame-ancestors": "'none'",
     "object-src": "'none'",
 }
