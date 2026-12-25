@@ -100,3 +100,7 @@ class ApiTests(TestCase):
         self.assertEqual(self.client.get(url).json()["items"][0]["aliases"], ["Breadth-first search"])
         self.client.force_login(self.b)
         self.assertEqual(self.client.get(url).json()["items"], [])
+
+    def test_nul_text_is_rejected(self):
+        question = {"record_id": str(uuid.uuid4()), "prompt": "a\x00b", "difficulty": "easy", "kind": "text", "answer": "x"}
+        self.assertEqual(self.post("/api/v1/questions/", question).status_code, 400)

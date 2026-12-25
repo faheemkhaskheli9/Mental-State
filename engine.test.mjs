@@ -1,5 +1,5 @@
 import {explanations} from './question-bank.mjs';
-import test from 'node:test';import assert from 'node:assert/strict';import {questions,grade,summarize,categories,levels,convertChoices,convertibleCategories,fixedBankSize,validateAliases,reviewItem,recentBankUsage} from './engine.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {questions,grade,summarize,categories,levels,convertChoices,convertibleCategories,fixedBankSize,validateAliases,validChoices,reviewItem,recentBankUsage} from './engine.mjs';
 test('all built-in category levels produce valid tasks',()=>{for(let c of categories.filter(c=>c!=='Personal'))for(let d of levels){let rows=questions(c,d,5);assert.ok(rows.length);for(let q of rows)if(q.kind!=='reaction')assert.equal(grade(q,q.answer),true)}});
 test('reflection is unscored',()=>assert.equal(grade({kind:'reflection'},'anything'),null));
 test('invalid count rejected',()=>assert.throws(()=>questions('AI','easy',0)));
@@ -54,4 +54,12 @@ test('generated tasks retry duplicates but do not hang on a constant RNG',()=>{
  for(const c of ['Arithmetic','Pattern','Memory','Attention','Spatial','Visual','Reaction']){
   const rows=questions(c,'easy',20,[],()=>0);assert.equal(rows.length,20);assert.ok(rows.every(q=>q.bankId===undefined));
  }
+});
+test('choices must be distinguishable by case-insensitive grading',()=>{
+ assert.equal(validChoices(['Yes','No'],'Yes'),true);
+ assert.equal(validChoices(['Yes','yes'],'Yes'),false);
+ assert.equal(validChoices(['Yes'],'Yes'),false);
+ assert.equal(validChoices(['Yes','No'],'Maybe'),false);
+ assert.equal(validChoices(Array.from({length:21},(_,i)=>String(i)),'0'),false);
+ for(const c of ['Logic','AI','Programming','Medical'])for(const d of levels)for(const q of questions(c,d,20))if(q.options)assert.ok(validChoices(q.options,q.answer),q.prompt);
 });

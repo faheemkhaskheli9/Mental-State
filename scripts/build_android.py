@@ -25,7 +25,10 @@ def build(output):
     start = html.index('<p id="accountLinks"')
     end = html.index("</p>", start) + 4
     html = html[:start] + '<p id="accountLinks" hidden></p>' + html[end:]
-    html = html.replace("Local entries are stored unencrypted in this browser.", "Local entries are stored in the app's private SQLite database (not app-level encrypted).")
+    storage = "Local entries are encrypted in this browser. Without a journal passphrase, anyone using this browser profile can open them."
+    if storage not in html:
+        raise ValueError("Expected browser storage notice")
+    html = html.replace(storage, "Local entries are encrypted in the app's private storage with a key held by the Android Keystore.")
     html = html.replace("<head>", '<head><meta http-equiv="Content-Security-Policy" content="' + CSP + '">', 1)
     (output / "index.html").write_text(html, encoding="utf-8")
     return output

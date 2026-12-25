@@ -30,6 +30,8 @@ def choice(value, allowed):
 
 def text(value, limit=500):
     require(isinstance(value, str) and 0 < len(value.strip()) <= limit, "Invalid text.")
+    # PostgreSQL text columns cannot store NUL.
+    require("\x00" not in value, "Invalid text.")
     return value.strip()
 
 def identifier(raw):
