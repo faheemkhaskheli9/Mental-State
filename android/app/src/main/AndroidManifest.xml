@@ -4,9 +4,10 @@
     <application android:label="Mental State" android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="false" android:usesCleartextTraffic="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
-        <!-- Handling these in place keeps an unfinished session when the device rotates. -->
+        <!-- Handling these in place keeps an unfinished session when the device rotates, folds or changes text size. -->
         <activity android:name=".MainActivity" android:exported="true"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode">
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
     </application>

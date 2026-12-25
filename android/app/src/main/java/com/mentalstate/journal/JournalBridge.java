@@ -30,21 +30,21 @@ final class JournalBridge {
     @JavascriptInterface public String load() {
         synchronized (gate) {
             if (!gate.permits(token)) return failure();
-            try { return success(db.load()); } catch (Exception e) { return failure(); }
+            try { return success(db.load()); } catch (Exception | OutOfMemoryError e) { return failure(); }
         }
     }
 
     @JavascriptInterface public String replace(String raw, String revision) {
         synchronized (gate) {
             if (!gate.permits(token)) return failure();
-            try { return success(db.replace(raw, Long.parseLong(revision))); } catch (Exception e) { return failure(); }
+            try { return success(db.replace(raw, Long.parseLong(revision))); } catch (Exception | OutOfMemoryError e) { return failure(); }
         }
     }
 
     @JavascriptInterface public String change(String raw, String revision) {
         synchronized (gate) {
             if (!gate.permits(token)) return failure();
-            try { return success(db.change(raw, Long.parseLong(revision))); } catch (Exception e) { return failure(); }
+            try { return success(db.change(raw, Long.parseLong(revision))); } catch (Exception | OutOfMemoryError e) { return failure(); }
         }
     }
 

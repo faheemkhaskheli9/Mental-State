@@ -11,12 +11,14 @@ import android.os.Build;
 import android.os.CancellationSignal;
 import android.provider.Settings;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.os.Bundle;
 import android.net.Uri;
+import android.graphics.Insets;
 import android.webkit.*;
 import android.view.WindowManager;
 import androidx.webkit.WebViewAssetLoader;
@@ -59,11 +61,21 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
 
     private KeyguardManager keyguard() { return getSystemService(KeyguardManager.class); }
 
+    /** Android 15 draws the app behind the system bars and keyboard, so keep the content clear of them. */
+    private void showContent(View content, int pad) {
+        content.setPadding(pad,pad,pad,pad);
+        if (Build.VERSION.SDK_INT >= 35) content.setOnApplyWindowInsetsListener((view, insets) -> {
+            Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+            view.setPadding(pad + bars.left, pad + bars.top, pad + bars.right, pad + bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(content);
+    }
+
     private void showLock(String message) {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         int pad = (int)(24 * getResources().getDisplayMetrics().density);
-        panel.setPadding(pad,pad,pad,pad);
         TextView title = new TextView(this);
         title.setText("Mental State — Locked");
         title.setTextSize(24);
@@ -81,7 +93,7 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
             if (!authenticating) startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
         });
         panel.addView(settings);
-        setContentView(panel);
+        showContent(panel, pad);
     }
 
     private void authenticate() {
@@ -201,6 +213,14 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
                 // Main document never navigates to another origin or arbitrary local file.
                 return !START.equals(req.getUrl().toString());
             }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // Unhandled, a page crash or low memory would close the whole app.
+                if (view == web) {
+                    lockJournal();
+                    lockStatus.setText("The journal page stopped working. Saved entries are safe. Authenticate to reopen it.");
+                }
+                return true;
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri uri = req.getUrl();
                 if (!trusted(uri) || !"GET".equals(req.getMethod())) return denied();
@@ -220,7 +240,7 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
         lock.setOnClickListener(v -> lockJournal());
         layout.addView(lock);
         layout.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
-        setContentView(layout);
+        showContent(layout, 0);
         web.loadUrl(START);
     }
 

@@ -56,7 +56,7 @@ def api(methods):
                 return response
             try:
                 return fn(request, *args, **kwargs)
-            except (ValueError, KeyError, TypeError, OverflowError):
+            except (ValueError, KeyError, TypeError, OverflowError, RecursionError):
                 return JsonResponse({"error": "Invalid request data."}, status=400)
         return wrapped
     return decorator
