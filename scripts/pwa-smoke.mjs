@@ -8,6 +8,7 @@ try{
  for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext();
+ context.setDefaultTimeout(15000);
  const page=await context.newPage();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(url);
@@ -19,9 +20,13 @@ try{
  await page.locator('#start').click();
  const prompt=await page.locator('#prompt').textContent();
  const numbers=prompt.match(/\d+/g).map(Number);
- await page.locator('#answer').fill(String(numbers[0]+numbers[1]));
- await page.locator('#submit').click();
+ // Keyboard only: the answer has focus, Enter submits and focus moves to the summary.
+ const focused=()=>page.evaluate(()=>document.activeElement.id||document.activeElement.name);
+ assert.equal(await focused(),'answer');
+ await page.keyboard.type(String(numbers[0]+numbers[1]));
+ await page.keyboard.press('Enter');
  await page.waitForSelector('#result',{state:'visible'});
+ assert.equal(await focused(),'summary');
  assert.match(await page.locator('#summary').textContent(),/1 \/ 1 correct/);
  assert.match(await page.locator('#details').textContent(),/Expected answer:/);
  assert.match(await page.locator('#details').textContent(),/Your answer:/);
@@ -69,6 +74,18 @@ try{
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
  assert.match(await page.locator('#wellnessRows').textContent(),/7/);
+ // Choice questions: focus moves to each new question, and a held Enter key answers only one.
+ await page.locator('#category').selectOption('Logic');
+ await page.locator('#answerFormat').selectOption('standard');
+ await page.locator('#count').fill('2');
+ await page.locator('#start').click();
+ assert.equal(await focused(),'answer');
+ await page.keyboard.press('Space');
+ await page.keyboard.down('Enter');await page.keyboard.down('Enter');await page.keyboard.down('Enter');await page.keyboard.up('Enter');
+ assert.match(await page.locator('#progress').textContent(),/Question 2 of 2/);
+ assert.equal(await focused(),'answer');
+ await page.locator('#cancel').click();
+ assert.equal(await focused(),'start');
  // Confirm fixed-bank rotation survives an offline reload and ignores answer format.
  async function collectLogic(format){
   await page.locator('#category').selectOption('Logic');
@@ -113,6 +130,35 @@ try{
  assert.equal(await page.locator('#history li').count(),4);
  assert.match(await page.locator('#customList').textContent(),/Capital of Pakistan/);
  assert.match(await page.locator('#wellnessRows').textContent(),/7/);
+ // Stored records are ciphertext, and a passphrase keeps them closed after a reload.
+ const stored=()=>page.evaluate(()=>new Promise((resolve,reject)=>{const open=indexedDB.open('mental-state-local');open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,tx=db.transaction(['records','keys']),records=tx.objectStore('records').getAll(),keys=tx.objectStore('keys').count();tx.oncomplete=()=>{db.close();resolve({keys:keys.result,records:records.result.map(r=>new TextDecoder('latin1').decode(r.data))})}}}));
+ const plain=await stored();
+ assert.equal(plain.keys,1);assert.equal(plain.records.length,6);
+ assert.ok(plain.records.every(r=>!r.includes('record_id')&&!r.includes('Pakistan')));
+ const lock='offline journal passphrase';
+ await page.locator('#lockPass').fill(lock);
+ await page.locator('#lockConfirm').fill(lock);
+ await page.locator('#lockSet').click();
+ await page.waitForFunction(()=>document.querySelector('#lockStatus').textContent.includes('Passphrase set'));
+ assert.equal((await stored()).keys,0);
+ await page.reload();
+ await page.waitForSelector('#unlockPanel',{state:'visible'});
+ assert.equal(await page.locator('#journalContent').isVisible(),false);
+ assert.equal(await page.locator('#history li').count(),0);
+ await page.locator('#unlockPass').fill('wrong journal passphrase');
+ await page.keyboard.press('Enter');
+ await page.waitForFunction(()=>document.querySelector('#unlockStatus').textContent.includes('Wrong passphrase'));
+ await page.locator('#unlockPass').fill(lock);
+ await page.keyboard.press('Enter');
+ await page.waitForSelector('#setup',{state:'visible'});
+ assert.equal(await page.locator('#history li').count(),4);
+ await page.locator('#lockNow').click();
+ await page.waitForSelector('#unlockPanel',{state:'visible'});
+ assert.equal(await page.locator('#history li').count(),0);
+ page.once('dialog',d=>d.accept());
+ await page.locator('#unlockErase').click();
+ await page.waitForSelector('#setup',{state:'visible'});
+ assert.equal((await stored()).records.length,0);
  assert.deepEqual(errors,[]);
- console.log('Offline reload, scoring, persistent history and wellness passed');
+ console.log('Offline reload, scoring, persistent history, wellness, keyboard use and journal lock passed');
 }finally{await browser?.close();server.kill()}

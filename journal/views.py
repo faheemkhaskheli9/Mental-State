@@ -16,7 +16,7 @@ from .middleware import policy
 from .models import SessionResult, Checkin, CustomQuestion
 
 ASSETS = frozenset(("index.html", "app.mjs", "engine.mjs", "question-bank.mjs", "progress.mjs",
-                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs", "mode.mjs", "local-store.mjs", "backup.mjs"))
+                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs", "mode.mjs", "lock-ui.mjs", "local-store.mjs", "backup.mjs"))
 
 @require_GET
 def frontend(request, name):
@@ -26,7 +26,7 @@ def frontend(request, name):
         html = (settings.BASE_DIR / name).read_text(encoding="utf-8")
         html = html.replace('data-account-enabled="false"', 'data-account-enabled="true"', 1)
         html = html.replace("Local data stays on this device.", "Local data stays on this device; optional account mode stores records on the server.")
-        html = html.replace("Local entries are stored unencrypted in this browser.", "Local entries are stored unencrypted in this browser; account entries are stored on the server.")
+        html = html.replace("Local entries are encrypted in this browser.", "Local entries are encrypted in this browser; account entries are stored on the server.")
         response = HttpResponse(html, content_type="text/html; charset=utf-8")
         hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(css.encode()).digest()).decode() + "'"
                           for css in re.findall(r"<style>(.*?)</style>", html, re.S))

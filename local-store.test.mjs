@@ -41,3 +41,86 @@ test('cleanup failure does not overwrite committed snapshot',async()=>{
 });
 
 test('backup snapshot and replacement are revision guarded and atomic',async()=>{const f=fixture(),a=await createLocalStore(f),b=await createLocalStore(f);await a.saveSession({record_id:'s'});const snapshot=await a.backupSnapshot();await assert.rejects(b.backupSnapshot(),/another tab/);await assert.rejects(b.replaceJournal({history:[],custom:[],checkins:[]}),/another tab/);await a.erase();const restored=await a.replaceJournal(snapshot);assert.equal(restored.history[0].record_id,'s');assert.equal(restored.revision,3);assert.deepEqual((await a.load()).history,snapshot.history);a.close();b.close()});
+
+const PASS='correct horse battery';
+function raw(f,mode,work){
+ return new Promise((resolve,reject)=>{const open=f.factory.open('mental-state-local');open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,names=[...db.objectStoreNames],tx=db.transaction(names,mode),out={};work(Object.fromEntries(names.map(n=>[n,tx.objectStore(n)])),out);tx.oncomplete=()=>{db.close();resolve(out)};tx.onerror=()=>{db.close();reject(tx.error)}}});
+}
+const dump=f=>raw(f,'readonly',({journal,records,keys},out)=>{
+ journal.get('state').onsuccess=e=>out.meta=e.target.result;records.getAll().onsuccess=e=>out.records=e.target.result;
+ records.getAllKeys().onsuccess=e=>out.names=e.target.result;keys.getAll().onsuccess=e=>out.keys=e.target.result});
+const contains=(value,needle)=>{
+ if(value instanceof ArrayBuffer||ArrayBuffer.isView(value))return Buffer.from(value.buffer??value).includes(needle);
+ if(typeof value==='string')return value.includes(needle);
+ return !!value&&typeof value==='object'&&Object.values(value).some(v=>contains(v,needle));
+};
+function seedV1(f,state){
+ return new Promise((resolve,reject)=>{const open=f.factory.open('mental-state-local',1);open.onupgradeneeded=()=>open.result.createObjectStore('journal');open.onerror=()=>reject(open.error);
+  open.onsuccess=()=>{const db=open.result,tx=db.transaction('journal','readwrite');tx.objectStore('journal').put(state,'state');tx.oncomplete=()=>{db.close();resolve()}}});
+}
+const v1={revision:7,custom:[{record_id:'q',prompt:'secret prompt'}],history:[{record_id:'b'},{record_id:'a'}],checkins:[{date:'2026-12-08',mood:2},{date:'2026-12-07',mood:4}]};
+
+test('records are stored encrypted with a key that cannot be exported',async()=>{
+ const f=fixture(),s=await createLocalStore(f);await s.saveQuestion({record_id:'q',prompt:'secret prompt'});s.close();
+ const stored=await dump(f);assert.equal(stored.records.length,1);assert.equal(contains(stored.records,'secret'),false);assert.equal(contains(stored.meta,'secret'),false);
+ assert.equal(stored.keys.length,1);assert.equal(stored.keys[0].extractable,false);await assert.rejects(crypto.subtle.exportKey('raw',stored.keys[0]));
+});
+test('a save writes only the affected record',async()=>{
+ const f=fixture(),s=await createLocalStore(f);
+ for(const id of ['a','b','c'])await s.saveSession({record_id:id});
+ const before=await dump(f);await s.saveSession({record_id:'b',correct:1});const after=await dump(f);
+ assert.equal(after.names.filter(name=>before.names.includes(name)).length,2);assert.equal(after.records.length,3);
+ assert.deepEqual((await s.load()).history.map(r=>r.record_id),['b','c','a']);s.close();
+ const reopened=await createLocalStore(f);assert.deepEqual((await reopened.load()).history.map(r=>r.record_id),['b','c','a']);reopened.close();
+});
+test('unencrypted journals are migrated in order and keep their revision',async()=>{
+ const f=fixture();await seedV1(f,v1);
+ const [a,b]=await Promise.all([createLocalStore(f),createLocalStore(f)]);
+ assert.deepEqual(await a.load(),v1);assert.deepEqual(await b.load(),v1);a.close();b.close();
+ const stored=await dump(f);assert.equal(stored.meta.format,2);assert.equal(contains(stored,'secret'),false);
+});
+test('a failed migration keeps the unencrypted journal',async()=>{
+ const f=fixture();await seedV1(f,v1);const original=crypto.subtle.encrypt;
+ crypto.subtle.encrypt=async()=>{throw Error('no encryption')};
+ try{await assert.rejects(createLocalStore(f),/no encryption/)}finally{delete crypto.subtle.encrypt;assert.equal(crypto.subtle.encrypt,original)}
+ assert.deepEqual((await dump(f)).meta,v1);const s=await createLocalStore(f);assert.deepEqual(await s.load(),v1);s.close();
+});
+test('altered, swapped and missing records are reported and left alone',async()=>{
+ const damage={
+  altered:({records},{names,records:rows})=>{const data=new Uint8Array(rows[0].data.slice(0));data[0]^=1;records.put({...rows[0],data:data.buffer},names[0])},
+  swapped:({records},{names,records:rows})=>{records.put(rows[0],names[1]);records.put(rows[1],names[0])},
+  missing:({records},{names})=>records.delete(names[0]),
+ };
+ for(const change of Object.values(damage)){
+  const f=fixture(),s=await createLocalStore(f);await s.saveSession({record_id:'a'});await s.saveSession({record_id:'b'});s.close();
+  const before=await dump(f);await raw(f,'readwrite',stores=>change(stores,before));const altered=await dump(f);
+  await assert.rejects(createLocalStore(f),/could not be decrypted/);assert.deepEqual(await dump(f),altered);
+ }
+});
+test('a passphrase locks the journal until it is entered',async()=>{
+ const f=fixture(),s=await createLocalStore(f);await s.saveSession({record_id:'a'});
+ assert.equal(s.lockState(),'none');await assert.rejects(s.lock(),/Set a passphrase/);
+ await assert.rejects(s.setPassphrase('too short'),/12 to 256/);assert.equal(s.lockState(),'none');
+ assert.deepEqual((await s.setPassphrase(PASS)).history,[{record_id:'a'}]);assert.equal(s.lockState(),'unlocked');
+ await s.saveSession({record_id:'b'});assert.equal((await dump(f)).keys.length,0);
+ await s.lock();assert.equal(s.lockState(),'locked');await assert.rejects(s.load(),{name:'JournalLocked'});await assert.rejects(s.saveSession({record_id:'c'}),{name:'JournalLocked'});s.close();
+ const again=await createLocalStore(f);assert.equal(again.lockState(),'locked');await assert.rejects(again.load(),{name:'JournalLocked'});
+ await assert.rejects(again.unlock('wrong passphrase'),/Wrong passphrase/);assert.equal(again.lockState(),'locked');
+ assert.deepEqual((await again.unlock(PASS)).history.map(r=>r.record_id),['b','a']);await again.saveSession({record_id:'c'});
+ await again.setPassphrase(null);assert.equal(again.lockState(),'none');again.close();
+ const open=await createLocalStore(f);assert.equal((await open.load()).history.length,3);open.close();
+});
+test('other tabs lose access when a passphrase is set',async()=>{
+ const f=fixture(),a=await createLocalStore(f),b=await createLocalStore(f);await a.saveSession({record_id:'a'});await b.load();
+ await a.setPassphrase(PASS);await assert.rejects(b.saveSession({record_id:'b'}),/another tab/);await assert.rejects(b.load(),{name:'JournalLocked'});
+ await b.unlock(PASS);await b.saveSession({record_id:'b'});assert.equal((await a.load()).history.length,2);a.close();b.close();
+});
+test('a locked journal can only be erased, not read, without its passphrase',async()=>{
+ const f=fixture(),s=await createLocalStore(f);await s.saveSession({record_id:'a'});await assert.rejects(s.eraseLocked(),/not locked/);
+ await s.setPassphrase(PASS);await assert.rejects(s.eraseLocked(),/not locked/);await s.lock();
+ const state=await s.eraseLocked();assert.deepEqual(state,{revision:3,custom:[],history:[],checkins:[]});assert.equal(s.lockState(),'none');
+ assert.equal((await dump(f)).records.length,0);await s.saveSession({record_id:'b'});s.close();
+});
+test('quick saves in one tab are queued',async()=>{
+ const f=fixture(),s=await createLocalStore(f);await Promise.all(['a','b','c'].map(id=>s.saveSession({record_id:id})));assert.equal((await s.load()).history.length,3);s.close();
+});
