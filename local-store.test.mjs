@@ -4,7 +4,7 @@ import {IDBFactory} from 'fake-indexeddb';
 import {createLocalStore} from './local-store.mjs';
 function fixture(seed={}){
  const data=new Map(Object.entries(seed));let n=0;
- return {factory:new IDBFactory(),storage:{getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k)},id:()=>String(++n),data};
+ return {factory:new IDBFactory(),storage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},id:()=>String(++n),data};
 }
 test('migration preserves duplicate sessions and removes legacy copies only after commit',async()=>{
  const row={date:'2026-12-07',correct:4};
@@ -123,4 +123,15 @@ test('a locked journal can only be erased, not read, without its passphrase',asy
 });
 test('quick saves in one tab are queued',async()=>{
  const f=fixture(),s=await createLocalStore(f);await Promise.all(['a','b','c'].map(id=>s.saveSession({record_id:id})));assert.equal((await s.load()).history.length,3);s.close();
+});
+test('the last backup date is kept until the journal is erased',async()=>{
+ const f=fixture(),s=await createLocalStore(f);assert.equal(s.lastBackup(),null);
+ s.markBackup('2026-12-07');assert.equal(s.lastBackup(),'2026-12-07');await s.saveSession({record_id:'a'});s.close();
+ const again=await createLocalStore(f);assert.equal(again.lastBackup(),'2026-12-07');await again.erase();assert.equal(again.lastBackup(),null);
+ again.markBackup('2026-12-08');await again.setPassphrase(PASS);await again.lock();await again.eraseLocked();assert.equal(again.lastBackup(),null);again.close();
+});
+test('blocked storage for the backup date does not break the journal',async()=>{
+ const f=fixture(),s=await createLocalStore(f);await s.saveSession({record_id:'a'});
+ f.storage.getItem=f.storage.setItem=f.storage.removeItem=()=>{throw Error('blocked')};
+ s.markBackup('2026-12-07');assert.equal(s.lastBackup(),null);assert.equal((await s.erase()).history.length,0);s.close();
 });

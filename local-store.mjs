@@ -4,6 +4,7 @@ const META='journal', RECORDS='records', KEYS='keys', KEY='state', STORES=[META,
 const KINDS=['custom','history','checkins'], ITERATIONS=600000, MAX_ITERATIONS=5000000;
 export const legacyKeys={custom:'ms-custom',history:'ms-history',checkins:'ms-wellness'};
 const empty=()=>({revision:0,custom:[],history:[],checkins:[]});
+const BACKUP_DAY='mental-state-last-backup';
 function legacySnapshot(storage,id){
  const state=empty();
  for(const [field,key] of Object.entries(legacyKeys)){
@@ -192,8 +193,12 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
   const {key,keyId,lock}=await createKey(),next={format:2,revision:meta.revision+1,count:0,keyId,lock};
   await write(db,matches({meta}),stores=>writeWhole(stores,next,key,[]));
   current={meta:next,key,entries:[]};
+  markBackup(null);
   return stateOf(current);
  }
+ // Only a date for the reminder, so failing to keep it must not fail a backup.
+ function markBackup(day){try{day?storage.setItem(BACKUP_DAY,day):storage.removeItem(BACKUP_DAY)}catch{}}
+ function lastBackup(){try{return storage.getItem(BACKUP_DAY)}catch{return null}}
  try{
   await initialize();
   try{await refresh()}catch(e){if(e.name!=='JournalLocked')throw e}
@@ -213,7 +218,8 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
   removeQuestion:queued(recordId=>change({remove:e=>e.kind==='custom'&&e.row.record_id===recordId})),
   removeCheckin:queued(date=>change({remove:e=>e.kind==='checkins'&&e.row.date===date})),
   eraseCheckins:queued(()=>change({remove:e=>e.kind==='checkins'})),
-  erase:queued(()=>change({remove:()=>true})),
+  erase:queued(async()=>{const state=await change({remove:()=>true});markBackup(null);return state}),
+  lastBackup,markBackup,
   setPassphrase:queued(setPassphrase),
   unlock:queued(unlock),
   lock:queued(async()=>{if(!readable().meta.lock)throw Error('Set a passphrase first.');current=null}),

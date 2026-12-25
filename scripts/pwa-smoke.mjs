@@ -1,6 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
 const server=spawn('python',['-m','http.server','8765','--bind','127.0.0.1','--directory','dist/offline'],{stdio:'ignore'});
 let browser;
 const url='http://127.0.0.1:8765/';
@@ -104,6 +105,8 @@ try{
  const secondLogic=await collectLogic('written');
  assert.equal(new Set([...firstLogic,...secondLogic]).size,10);
  // Backup, erase and restore entirely offline.
+ const lastBackup=()=>page.locator('#backupLast').textContent();
+ assert.match(await lastBackup(),/No backup saved/);
  const pass='offline integration backup passphrase';
  await page.locator('#backupPass').fill(pass);
  await page.locator('#backupConfirm').fill(pass);
@@ -112,9 +115,15 @@ try{
  const backup=await page.locator('#backupText').inputValue();
  assert.equal(JSON.parse(backup).format,'mental-state-backup-v1');
  assert.ok(!backup.includes('Capital of Pakistan'));
+ // Creating a backup is not saving it.
+ assert.match(await lastBackup(),/No backup saved/);
+ const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#backupDownload').click()]);
+ assert.equal(await readFile(await file.path(),'utf8'),backup);
+ assert.match(await lastBackup(),/Last backup: today/);
  page.once('dialog',d=>d.accept());
  await page.locator('#erase').click();
  await page.waitForFunction(()=>document.querySelector('#history li')===null&&document.querySelector('#customList li')===null);
+ assert.match(await lastBackup(),/No backup saved/);
  await page.locator('#backupText').fill(backup);
  await page.locator('#backupPass').fill('wrong offline passphrase');
  await page.locator('#backupRestore').click();
@@ -126,6 +135,8 @@ try{
  await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('backup restored'));
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
+ assert.match(await lastBackup(),/Last backup: today/);
+ assert.equal(await page.locator('#backupNudge').isVisible(),false);
  await page.locator('#dashFormat').selectOption('');
  assert.equal(await page.locator('#history li').count(),4);
  assert.match(await page.locator('#customList').textContent(),/Capital of Pakistan/);

@@ -2,7 +2,8 @@
 import {categories,levels,convertibleCategories,fixedBankSize,validateAliases} from './engine.mjs';
 import {validDate,validateCheckin} from './wellness.mjs';
 const FORMAT='mental-state-backup-v1',ITERATIONS=600000;
-export const MAX_PLAINTEXT=1024*1024;
+// A safety bound against exhausting memory, far above what a journal needs. Keep in step with BackupFiles.java.
+export const MAX_PLAINTEXT=32*1024*1024;
 export const MAX_BACKUP_TEXT= Math.ceil((MAX_PLAINTEXT+16)/3)*4+512;
 const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
 const fail=()=>{throw Error('Invalid or unsupported journal records. Nothing was restored.')};
@@ -48,14 +49,16 @@ export function validateSnapshot(raw){
 function password(value){if(typeof value!=='string'||value.length<12||value.length>256)throw Error('Use a backup passphrase of 12–256 characters.')}
 function to64(bytes){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s)}
 function from64(s,max){
- if(typeof s!=='string'||s.length>Math.ceil(max/3)*4||s.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(s))throw Error('Invalid backup encoding.');
- const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0));if(bytes.length>max||to64(bytes)!==s)throw Error('Invalid backup encoding.');return bytes;
+ if(typeof s!=='string'||s.length>Math.ceil(max/3)*4||s.length%4!==0)throw Error('Invalid backup encoding.');
+ const binary=atob(s),bytes=new Uint8Array(binary.length);for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i);
+ // Encoding again rejects whitespace and other non-canonical input.
+ if(bytes.length>max||to64(bytes)!==s)throw Error('Invalid backup encoding.');return bytes;
 }
 function cryptoApi(){const c=globalThis.crypto;if(!c?.subtle||!c.getRandomValues)throw Error('Secure local cryptography is unavailable on this device.');return c}
 async function key(c,pass,salt,usage){const material=await c.subtle.importKey('raw',encoder.encode(pass),'PBKDF2',false,['deriveKey']);return c.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:ITERATIONS},material,{name:'AES-GCM',length:256},false,[usage])}
 export async function encryptBackup(snapshot,pass){
  password(pass);const c=cryptoApi(),plain=encoder.encode(JSON.stringify(validateSnapshot(snapshot)));
- if(plain.length>MAX_PLAINTEXT)throw Error('Journal exceeds the 1 MiB portable backup limit. No data was changed.');
+ if(plain.length>MAX_PLAINTEXT)throw Error('Journal exceeds the 32 MiB backup limit. No data was changed.');
  const salt=c.getRandomValues(new Uint8Array(16)),iv=c.getRandomValues(new Uint8Array(12));
  const ciphertext=await c.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(FORMAT),tagLength:128},await key(c,pass,salt,'encrypt'),plain);
  return JSON.stringify({format:FORMAT,salt:to64(salt),iv:to64(iv),ciphertext:to64(new Uint8Array(ciphertext))});
@@ -73,4 +76,19 @@ export async function decryptBackup(raw,pass){
   if(plain.byteLength>MAX_PLAINTEXT)throw Error('length');
   return validateSnapshot(JSON.parse(decoder.decode(plain)));
  }catch{throw Error('Backup could not be opened: wrong passphrase, damaged file or unsupported records. Nothing was restored.')}
+}
+// The envelope alone, in a fixed field order, or an error if the text is not a backup.
+export function backupFile(raw){
+ try{
+  const {format,salt,iv,ciphertext}=JSON.parse(raw);
+  if(format!==FORMAT||![salt,iv,ciphertext].every(v=>typeof v==='string'))throw Error('format');
+  return JSON.stringify({format,salt,iv,ciphertext});
+ }catch{throw Error('Create or load an encrypted backup first.')}
+}
+const STALE_DAYS=30,FIRST_RECORDS=5;
+export function backupReminder(last,today,records){
+ if(!validDate(last))return {text:'No backup saved on this device yet.',due:records>=FIRST_RECORDS};
+ // A clock set back can put the last backup in the future.
+ const days=Math.max(0,Math.round((Date.parse(today)-Date.parse(last))/864e5));
+ return {text:'Last backup: '+(days===0?'today':days===1?'yesterday':days+' days ago')+'.',due:records>0&&days>=STALE_DAYS};
 }

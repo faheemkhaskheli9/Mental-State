@@ -1,7 +1,8 @@
 // Used exclusively by the Android build. No browser storage or network fallback.
 const KINDS=['history','custom','checkins'];
+const METHODS=['load','replace','change','lastBackup','markBackup','saveBackup','openBackup','takeBackup'];
 export async function createLocalStore({bridge=globalThis.JournalNative}={}){
- if(!bridge||!['load','replace','change'].every(name=>typeof bridge[name]==='function'))throw Error('Native journal storage is unavailable.');
+ if(!bridge||!METHODS.every(name=>typeof bridge[name]==='function'))throw Error('Native journal storage is unavailable.');
  let revision=null;
  const changed=()=>Error('Journal changed. Refresh before retrying.');
  function result(raw){
@@ -32,6 +33,7 @@ export async function createLocalStore({bridge=globalThis.JournalNative}={}){
   revision=next.revision;
   return {...state,[kind]:row?[row,...keep]:keep,revision};
  }
+ function accepted(raw){if(!JSON.parse(raw).ok)throw Error('The Android file screen could not be opened.')}
  return {load,
   async backupSnapshot(){return current().state},
   replaceJournal:replace,
@@ -41,7 +43,14 @@ export async function createLocalStore({bridge=globalThis.JournalNative}={}){
   removeQuestion:id=>change('custom',r=>r.record_id===id),
   removeCheckin:date=>change('checkins',r=>r.date===date),
   eraseCheckins:()=>change('checkins',()=>true),
-  erase:()=>replace({history:[],custom:[],checkins:[]}),
+  async erase(){const state=await replace({history:[],custom:[],checkins:[]});bridge.markBackup('');return state},
+  lastBackup:()=>bridge.lastBackup()||null,
+  markBackup:day=>{bridge.markBackup(day??'')},
+  // Both leave the app for the system file screen, which locks the journal.
+  saveBackupFile:(raw,day)=>accepted(bridge.saveBackup(raw,day??'')),
+  openBackupFile:()=>accepted(bridge.openBackup()),
+  // The file chosen before the journal was unlocked again, once.
+  takeBackupFile:()=>bridge.takeBackup()||null,
   close:()=>{}
  };
 }
