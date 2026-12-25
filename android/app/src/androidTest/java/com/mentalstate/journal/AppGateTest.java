@@ -31,6 +31,7 @@ public class AppGateTest {
             gate.lock();
             assertFalse(new JSONObject(bridge.load()).getBoolean("ok"));
             assertFalse(new JSONObject(bridge.replace("{\"history\":[],\"custom\":[],\"checkins\":[]}", "0")).getBoolean("ok"));
+            assertFalse(new JSONObject(bridge.change("{\"remove\":[],\"add\":[]}", "0")).getBoolean("ok"));
             gate.unlock();
             assertFalse(new JSONObject(bridge.load()).getBoolean("ok"));
             assertEquals(0, db.load().getLong("revision"));

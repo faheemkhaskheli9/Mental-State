@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.util.Base64;
 import java.security.KeyStore;
+import org.json.JSONObject;
 import org.junit.*;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
@@ -71,6 +72,7 @@ public class JournalDatabaseTest {
         String first = storedPayload();
         assertTrue(first.startsWith("v1:"));
         assertFalse(first.contains("test-secret"));
+        for (String payload : storedRecords().values()) assertFalse(payload.contains("test-secret"));
         db.replace(PAYLOAD,1);
         String second = storedPayload();
         assertNotEquals(first, second);
@@ -94,6 +96,99 @@ public class JournalDatabaseTest {
         try { db.load(); fail("tampered revision accepted"); } catch(IllegalStateException expected){}
     }
 
+    private java.util.Map<Long,String> storedRecords() {
+        java.util.Map<Long,String> rows = new java.util.TreeMap<>();
+        try (Cursor c = db.getReadableDatabase().rawQuery("SELECT id,payload FROM records", null)) {
+            while (c.moveToNext()) rows.put(c.getLong(0), c.getString(1));
+        }
+        return rows;
+    }
+
+    private void addSession(String name, long revision) throws Exception {
+        db.change("{\"remove\":[],\"add\":[{\"kind\":\"history\",\"row\":{\"record_id\":\"" + name + "\"}}]}", revision);
+    }
+
+    private void assertLoadFails(String message) throws Exception {
+        try { db.load(); fail(message); } catch (IllegalStateException expected) {}
+    }
+
+    @Test public void changeWritesOnlyAffectedRecords() throws Exception {
+        addSession("a", 0); addSession("b", 1); addSession("c", 2);
+        java.util.Map<Long,String> before = storedRecords();
+        assertEquals(3, before.size());
+        for (String payload : before.values()) {
+            assertTrue(payload.startsWith("v1:"));
+            assertFalse(payload.contains("record_id"));
+        }
+        JSONObject state = db.load();
+        assertEquals("c", state.getJSONArray("history").getJSONObject(0).getString("record_id"));
+        long middle = state.getJSONObject("ids").getJSONArray("history").getLong(1);
+        assertEquals(4, db.change("{\"remove\":[" + middle + "],\"add\":[{\"kind\":\"checkins\",\"row\":{\"sleep\":7}}]}", 3).getLong("revision"));
+        java.util.Map<Long,String> after = storedRecords();
+        assertEquals(3, after.size());
+        assertFalse(after.containsKey(middle));
+        for (java.util.Map.Entry<Long,String> row : before.entrySet())
+            if (row.getKey() != middle) assertEquals(row.getValue(), after.get(row.getKey()));
+        state = db.load();
+        assertEquals("c", state.getJSONArray("history").getJSONObject(0).getString("record_id"));
+        assertEquals("a", state.getJSONArray("history").getJSONObject(1).getString("record_id"));
+        assertEquals(7, state.getJSONArray("checkins").getJSONObject(0).getInt("sleep"));
+    }
+
+    @Test public void rejectedChangeLeavesJournalUntouched() throws Exception {
+        addSession("a", 0);
+        java.util.Map<Long,String> before = storedRecords();
+        try { addSession("b", 0); fail("stale change accepted"); } catch (IllegalStateException expected) {}
+        try { db.change("{\"remove\":[99],\"add\":[]}", 1); fail("missing record removed"); } catch (IllegalStateException expected) {}
+        try { db.change("{\"remove\":[1],\"add\":[{\"kind\":\"other\",\"row\":{}}]}", 1); fail("unknown kind accepted"); } catch (IllegalArgumentException expected) {}
+        try { db.change("{\"remove\":[1],\"add\":[{\"kind\":\"custom\",\"row\":1}]}", 1); fail("invalid row accepted"); } catch (org.json.JSONException expected) {}
+        assertEquals(before, storedRecords());
+        assertEquals(1, db.load().getLong("revision"));
+    }
+
+    @Test public void alteredSwappedMissingOrOldRecordsFailClosed() throws Exception {
+        addSession("a", 0); addSession("b", 1);
+        SQLiteDatabase raw = db.getWritableDatabase();
+        java.util.Map<Long,String> rows = storedRecords();
+        String update = "UPDATE records SET payload=? WHERE id=?";
+        byte[] bytes = Base64.decode(rows.get(1L).substring(3), Base64.NO_WRAP);
+        bytes[14] ^= 1;
+        raw.execSQL(update, new Object[]{"v1:" + Base64.encodeToString(bytes, Base64.NO_WRAP), 1});
+        assertLoadFails("altered record accepted");
+        raw.execSQL(update, new Object[]{rows.get(2L), 1});
+        raw.execSQL(update, new Object[]{rows.get(1L), 2});
+        assertLoadFails("swapped records accepted");
+        raw.execSQL(update, new Object[]{rows.get(1L), 1});
+        raw.execSQL("DELETE FROM records WHERE id=2");
+        assertLoadFails("missing record accepted");
+        try { addSession("c", 2); fail("damaged journal changed"); } catch (IllegalStateException expected) {}
+        raw.execSQL("INSERT INTO records VALUES (2, ?)", new Object[]{rows.get(2L)});
+        assertEquals(2, db.load().getJSONArray("history").length());
+        // Replace the newest record, which reuses its id, then put the old version back.
+        db.change("{\"remove\":[2],\"add\":[{\"kind\":\"history\",\"row\":{\"record_id\":\"b2\"}}]}", 2);
+        raw.execSQL(update, new Object[]{rows.get(2L), 2});
+        assertLoadFails("old record version accepted");
+    }
+
+    @Test public void migratesVersionTwoSnapshotInOrder() throws Exception {
+        db.close();
+        String snapshot = "{\"history\":[{\"record_id\":\"new\"},{\"record_id\":\"old\"}],\"custom\":[],\"checkins\":[{\"sleep\":7}]}";
+        try (SQLiteDatabase legacy = context.openOrCreateDatabase(NAME, Context.MODE_PRIVATE, null)) {
+            legacy.execSQL("CREATE TABLE journal (id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, payload TEXT NOT NULL)");
+            legacy.execSQL("INSERT INTO journal VALUES (1, 5, ?)", new Object[]{JournalCipher.encrypt(snapshot, 5, true)});
+            legacy.setVersion(2);
+        }
+        db = new JournalDatabase(context);
+        JSONObject state = db.load();
+        assertEquals(5, state.getLong("revision"));
+        assertEquals("new", state.getJSONArray("history").getJSONObject(0).getString("record_id"));
+        assertEquals("old", state.getJSONArray("history").getJSONObject(1).getString("record_id"));
+        assertEquals(7, state.getJSONArray("checkins").getJSONObject(0).getInt("sleep"));
+        assertEquals(3, storedRecords().size());
+        addSession("next", 5);
+        assertEquals(3, db.load().getJSONArray("history").length());
+    }
+
     @Test public void missingKeyDoesNotSilentlyResetJournal() throws Exception {
         db.replace(PAYLOAD,0);
         String original = storedPayload();
@@ -115,6 +210,7 @@ public class JournalDatabaseTest {
         assertEquals("test-secret", db.load().getJSONArray("history").getJSONObject(0).getString("private"));
         assertTrue(storedPayload().startsWith("v1:"));
         assertFalse(storedPayload().contains("test-secret"));
+        for (String payload : storedRecords().values()) assertFalse(payload.contains("test-secret"));
         assertEquals(8, db.replace(PAYLOAD,7).getLong("revision"));
     }
 

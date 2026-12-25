@@ -29,4 +29,11 @@ final class JournalBridge {
             try { return success(db.replace(raw, Long.parseLong(revision))); } catch (Exception e) { return failure(); }
         }
     }
+
+    @JavascriptInterface public String change(String raw, String revision) {
+        synchronized (gate) {
+            if (!gate.permits(token)) return failure();
+            try { return success(db.change(raw, Long.parseLong(revision))); } catch (Exception e) { return failure(); }
+        }
+    }
 }
