@@ -63,3 +63,15 @@ test('choices must be distinguishable by case-insensitive grading',()=>{
  assert.equal(validChoices(Array.from({length:21},(_,i)=>String(i)),'0'),false);
  for(const c of ['Logic','AI','Programming','Medical'])for(const d of levels)for(const q of questions(c,d,20))if(q.options)assert.ok(validChoices(q.options,q.answer),q.prompt);
 });
+test('equivalent Unicode spellings of an answer are graded the same',()=>{
+ const composed='caf\u00e9',split='cafe\u0301';
+ for(const [answer,typed] of [[composed,split],[split,composed]]){
+  assert.equal(grade({kind:'text',answer},typed),true);
+  assert.equal(grade({kind:'text',answer:'coffee',aliases:[answer]},typed),true);
+ }
+ assert.equal(grade({kind:'text',answer:composed},'cafe'),false);
+ assert.equal(validChoices([composed,split],composed),false);
+});
+test('a session left open for days keeps a duration the account server accepts',()=>{
+ assert.equal(summarize([{correct:true,seconds:200000},{correct:true,seconds:5}]).seconds,86400);
+});

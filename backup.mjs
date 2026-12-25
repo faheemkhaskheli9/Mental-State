@@ -57,7 +57,7 @@ function from64(s,max){
 function cryptoApi(){const c=globalThis.crypto;if(!c?.subtle||!c.getRandomValues)throw Error('Secure local cryptography is unavailable on this device.');return c}
 async function key(c,pass,salt,usage){const material=await c.subtle.importKey('raw',encoder.encode(pass),'PBKDF2',false,['deriveKey']);return c.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:ITERATIONS},material,{name:'AES-GCM',length:256},false,[usage])}
 export async function encryptBackup(snapshot,pass){
- password(pass);const c=cryptoApi(),plain=encoder.encode(JSON.stringify(validateSnapshot(snapshot)));
+ password(pass);pass=pass.normalize('NFC');password(pass);const c=cryptoApi(),plain=encoder.encode(JSON.stringify(validateSnapshot(snapshot)));
  if(plain.length>MAX_PLAINTEXT)throw Error('Journal exceeds the 32 MiB backup limit. No data was changed.');
  const salt=c.getRandomValues(new Uint8Array(16)),iv=c.getRandomValues(new Uint8Array(12));
  const ciphertext=await c.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(FORMAT),tagLength:128},await key(c,pass,salt,'encrypt'),plain);
@@ -72,7 +72,12 @@ export async function decryptBackup(raw,pass){
   if(!only(envelope,['format','salt','iv','ciphertext'])||envelope.format!==FORMAT)throw Error('format');
   const salt=from64(envelope.salt,16),iv=from64(envelope.iv,12),cipher=from64(envelope.ciphertext,MAX_PLAINTEXT+16);
   if(salt.length!==16||iv.length!==12||cipher.length<16)throw Error('length');
-  const plain=await c.subtle.decrypt({name:'AES-GCM',iv,additionalData:encoder.encode(FORMAT),tagLength:128},await key(c,pass,salt,'decrypt'),cipher);
+  // Keyboards encode accents differently, and older backups used the passphrase exactly as typed.
+  let plain;
+  for(const form of new Set([pass.normalize('NFC'),pass,pass.normalize('NFD')])){
+   try{plain=await c.subtle.decrypt({name:'AES-GCM',iv,additionalData:encoder.encode(FORMAT),tagLength:128},await key(c,form,salt,'decrypt'),cipher);break}catch{}
+  }
+  if(!plain)throw Error('passphrase');
   if(plain.byteLength>MAX_PLAINTEXT)throw Error('length');
   return validateSnapshot(JSON.parse(decoder.decode(plain)));
  }catch{throw Error('Backup could not be opened: wrong passphrase, damaged file or unsupported records. Nothing was restored.')}

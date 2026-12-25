@@ -42,3 +42,18 @@ test('the reminder is due without a recent backup',()=>{
  assert.equal(backupReminder('2026-12-01',today,0).due,false);
  assert.deepEqual(backupReminder('2027-01-05',today,9),{text:'Last backup: today.',due:false});
 });
+test('an accented passphrase opens a backup however the keyboard encodes it',async()=>{
+ const composed='passphras\u00e9-long',split=composed.normalize('NFD'),raw=await encryptBackup(fixture(),split);
+ for(const typed of [composed,split])assert.deepEqual(await decryptBackup(raw,typed),validateSnapshot(fixture()));
+ // Eleven characters once composed, so another keyboard could not enter it.
+ await assert.rejects(encryptBackup(fixture(),'passphras\u00e91'.normalize('NFD')),/12–256/);
+});
+test('a backup made before passphrases were normalized still opens',async()=>{
+ const pass='passphrase\u0301-long',encode=v=>new TextEncoder().encode(v),to64=v=>Buffer.from(v).toString('base64');
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),format='mental-state-backup-v1';
+ const material=await crypto.subtle.importKey('raw',encode(pass),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},material,{name:'AES-GCM',length:256},false,['encrypt']);
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encode(format),tagLength:128},key,encode(JSON.stringify(fixture())));
+ const raw=JSON.stringify({format,salt:to64(salt),iv:to64(iv),ciphertext:to64(cipher)});
+ for(const typed of [pass,pass.normalize('NFC')])assert.deepEqual(await decryptBackup(raw,typed),validateSnapshot(fixture()));
+});

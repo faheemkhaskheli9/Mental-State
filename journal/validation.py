@@ -1,4 +1,4 @@
-import math
+import unicodedata
 import uuid
 from datetime import date, timedelta
 from .models import CATEGORIES, LEVELS
@@ -81,7 +81,8 @@ def question(raw):
         supplied = raw.get("options")
         require(isinstance(supplied, list) and 2 <= len(supplied) <= 20, "Provide 2–20 options.")
         options = [text(v) for v in supplied]
-        require(len({v.casefold() for v in options}) == len(options) and answer in options, "Invalid options or answer.")
+        # The same comparison as validChoices in engine.mjs.
+        require(len({unicodedata.normalize("NFC", v.lower()) for v in options}) == len(options) and answer in options, "Invalid options or answer.")
     supplied_aliases = raw.get("aliases", [])
     require(isinstance(supplied_aliases, list) and len(supplied_aliases) <= 10, "Provide at most 10 alternative answers.")
     require(kind != "reflection" or not supplied_aliases, "Reflections cannot have alternative answers.")

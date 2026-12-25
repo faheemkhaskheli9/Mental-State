@@ -1,7 +1,11 @@
+import os
+import subprocess
+import sys
 import uuid
 from datetime import date
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 
 class ApiTests(TestCase):
     def setUp(self):
@@ -104,3 +108,22 @@ class ApiTests(TestCase):
     def test_nul_text_is_rejected(self):
         question = {"record_id": str(uuid.uuid4()), "prompt": "a\x00b", "difficulty": "easy", "kind": "text", "answer": "x"}
         self.assertEqual(self.post("/api/v1/questions/", question).status_code, 400)
+
+    def test_deeply_nested_json_is_rejected(self):
+        nested = '{"record_id":' + "[" * 32000 + "]" * 32000 + "}"
+        response = self.client.post("/api/v1/sessions/", nested, content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+
+    def test_option_case_rules_match_the_browser(self):
+        question = {"record_id": str(uuid.uuid4()), "difficulty": "easy", "prompt": "Pick", "kind": "choice", "answer": "straße",
+                    "options": ["straße", "STRASSE"]}
+        self.assertEqual(self.post("/api/v1/questions/", question).status_code, 201)
+        for same in (["Yes", "YES"], ["caf\u00e9", "cafe\u0301"]):
+            self.assertEqual(self.post("/api/v1/questions/", {**question, "options": same, "answer": same[0]}).status_code, 400)
+
+class SettingsTests(SimpleTestCase):
+    def test_allowed_hosts_may_be_separated_by_spaces(self):
+        env = {**os.environ, "DJANGO_DEBUG": "1", "DJANGO_ALLOWED_HOSTS": "a.example, b.example,"}
+        out = subprocess.run([sys.executable, "-c", "from config.settings import ALLOWED_HOSTS; print(ALLOWED_HOSTS)"],
+                             env=env, cwd=settings.BASE_DIR, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(out.strip(), "['a.example', 'b.example']")

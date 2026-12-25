@@ -57,15 +57,19 @@ export const convertibleCategories=['Logic','AI','Programming','Medical','Spatia
 // Convert copies of MCQs only; preserve the source bank and all interactive tasks.
 export function convertChoices(items){return items.map(item=>{if(item.kind!=='choice')return item;const {options,...rest}=item;return {...rest,kind:'text'}})}
 const normalizeAnswer=value=>value.trim().toLowerCase();
+// Keyboards differ in how they encode accents, so grading compares one composed form.
+const gradingForm=value=>normalizeAnswer(String(value)).normalize('NFC');
 // Grading ignores case, so options differing only by case would be indistinguishable.
-export function validChoices(options,answer){return options.length>=2&&options.length<=20&&new Set(options.map(normalizeAnswer)).size===options.length&&options.includes(answer)}
+export function validChoices(options,answer){return options.length>=2&&options.length<=20&&new Set(options.map(gradingForm)).size===options.length&&options.includes(answer)}
 export function validateAliases(aliases,answer,options=[],kind='text'){
  if(!Array.isArray(aliases)||aliases.length>10||(kind==='reflection'&&aliases.length))throw Error('Provide at most 10 alternative answers for scored questions.');
  const seen=new Set([answer,...options].filter(v=>typeof v==='string').map(normalizeAnswer));
  return aliases.map(value=>{if(typeof value!=='string'||!value.trim()||value.trim().length>500)throw Error('Each alternative answer must contain 1–500 characters.');const clean=value.trim(),key=normalizeAnswer(clean);if(seen.has(key))throw Error('Alternative answers must be distinct from the expected answer, other alternatives and MCQ options.');seen.add(key);return clean});
 }
-export function grade(question,answer){if(question.kind==='reflection')return null;const actual=String(answer).trim().toLowerCase();if(actual===String(question.answer).trim().toLowerCase())return true;return question.kind==='text'&&actual!==''&&Array.isArray(question.aliases)&&question.aliases.some(v=>typeof v==='string'&&normalizeAnswer(v)===actual)}
-export function summarize(rows){let scored=rows.filter(x=>x.correct!==null);return {total:rows.length,scored:scored.length,correct:scored.filter(x=>x.correct).length,seconds:rows.reduce((a,x)=>a+x.seconds,0)}}
+export function grade(question,answer){if(question.kind==='reflection')return null;const actual=gradingForm(answer);if(actual===gradingForm(question.answer))return true;return question.kind==='text'&&actual!==''&&Array.isArray(question.aliases)&&question.aliases.some(v=>typeof v==='string'&&gradingForm(v)===actual)}
+// A task left open for days would exceed the one-day limit the account server accepts.
+const MAX_SECONDS=86400;
+export function summarize(rows){let scored=rows.filter(x=>x.correct!==null);return {total:rows.length,scored:scored.length,correct:scored.filter(x=>x.correct).length,seconds:Math.min(MAX_SECONDS,rows.reduce((a,x)=>a+x.seconds,0))}}
 
 // Review data is transient; the app persists aggregate results and local fixed-bank exposure IDs.
 export function reviewItem(question,outcome,submitted=''){
