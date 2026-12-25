@@ -1,4 +1,7 @@
+import base64
+import hashlib
 import json
+import re
 from functools import wraps
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
@@ -9,6 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET
 from . import validation as v
+from .middleware import policy
 from .models import SessionResult, Checkin, CustomQuestion
 
 ASSETS = frozenset(("index.html", "app.mjs", "engine.mjs", "question-bank.mjs", "progress.mjs",
@@ -23,7 +27,11 @@ def frontend(request, name):
         html = html.replace('data-account-enabled="false"', 'data-account-enabled="true"', 1)
         html = html.replace("Local data stays on this device.", "Local data stays on this device; optional account mode stores records on the server.")
         html = html.replace("Local entries are stored unencrypted in this browser.", "Local entries are stored unencrypted in this browser; account entries are stored on the server.")
-        return HttpResponse(html, content_type="text/html; charset=utf-8")
+        response = HttpResponse(html, content_type="text/html; charset=utf-8")
+        hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(css.encode()).digest()).decode() + "'"
+                          for css in re.findall(r"<style>(.*?)</style>", html, re.S))
+        response["Content-Security-Policy"] = policy(style_src=hashes or "'none'")
+        return response
     return FileResponse((settings.BASE_DIR / name).open("rb"),
                         content_type="text/html; charset=utf-8" if name.endswith(".html") else "text/javascript; charset=utf-8")
 

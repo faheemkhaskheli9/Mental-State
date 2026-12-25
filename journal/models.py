@@ -45,3 +45,9 @@ class CustomQuestion(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["owner", "record_id"], name="unique_owner_question")]
         ordering = ["-id"]
+
+class AttemptCounter(models.Model):
+    # A keyed hash of the action and email or address; the raw values are never stored.
+    key = models.CharField(max_length=64, unique=True)
+    count = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)

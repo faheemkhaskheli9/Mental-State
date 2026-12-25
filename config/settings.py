@@ -17,7 +17,8 @@ INSTALLED_APPS = [
     "django.contrib.messages", "django.contrib.staticfiles", "journal",
 ]
 MIDDLEWARE = [
-    "django.middleware.security.SecurityMiddleware", "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.security.SecurityMiddleware", "journal.middleware.ContentSecurityPolicyMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware", "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware", "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -51,14 +52,20 @@ CSRF_COOKIE_SECURE = not DEBUG
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 SECURE_SSL_REDIRECT = not DEBUG
+# Browsers remember this, so it covers only this host; raise it once HTTPS is known to be permanent.
+SECURE_HSTS_SECONDS = 0 if DEBUG else int(os.getenv("DJANGO_HSTS_SECONDS", "2592000"))
 # Opt in only behind a proxy that always overwrites X-Forwarded-Proto; clients could spoof it otherwise.
 if os.getenv("DJANGO_TRUST_PROXY_HTTPS") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# Number of trusted proxies that append to X-Forwarded-For. With 0 the header is ignored, because clients can forge it.
+TRUSTED_PROXY_COUNT = int(os.getenv("DJANGO_TRUSTED_PROXY_COUNT", "0"))
+if TRUSTED_PROXY_COUNT < 0:
+    raise ImproperlyConfigured("DJANGO_TRUSTED_PROXY_COUNT cannot be negative.")
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 DATA_UPLOAD_MAX_MEMORY_SIZE = 65536
 
-# Public mail flows stay disabled until the operator configures delivery and abuse controls.
+# Public mail flows stay disabled until the operator configures delivery.
 PUBLIC_ACCOUNT_EMAIL = os.getenv("PUBLIC_ACCOUNT_EMAIL", "1" if DEBUG else "0") == "1"
 EMAIL_BACKEND = ("django.core.mail.backends.console.EmailBackend" if DEBUG and not os.getenv("SMTP_HOST")
                  else "django.core.mail.backends.smtp.EmailBackend")
