@@ -1,1 +1,9 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Create account</title><main><h1>Create account</h1><p>Enter your email to receive a verification link. Choose a password only after opening the link.</p>{% if throttled %}<p role="alert">Too many attempts. Wait a while, then try again.</p>{% endif %}<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Send verification link</button></form><p><a href="/accounts/login/">Sign in</a> · <a href="/account/">Account</a> · <a href="/">Guest practice</a></p></main></html>
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block heading %}Create account{% endblock %}
+{% block content %}
+<p>Enter your email to receive a verification link. Choose a password only after opening the link.</p>
+{% if throttled %}<p role="alert">Too many attempts. Wait a while, then try again.</p>
+{% endif %}
+<form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Send verification link</button></form>
+{% endblock %}

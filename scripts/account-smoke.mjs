@@ -24,6 +24,11 @@ try{
   const [response]=await Promise.all([page.waitForNavigation(),page.locator('form button').click()]);
   return response;
  };
+ await page.setViewportSize({width:360,height:740});
+ await page.goto(`${url}/accounts/login/`);
+ // The shared stylesheet is loaded under the strict content policy.
+ assert.equal(await page.locator('form button').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(22, 78, 99)');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'login page is too wide');
  await login(user,password);
  assert.ok(!page.url().includes('/accounts/login/'),'login failed');
  const journal=await page.goto(`${url}/?mode=account`);
@@ -31,6 +36,7 @@ try{
  await page.waitForSelector('#setup',{state:'visible'});
  // The passphrase lock belongs to the browser journal only.
  for(const id of ['#lockPanel','#unlockPanel'])assert.equal(await page.locator(id).isVisible(),false,id);
+ await page.locator('#tabs button',{hasText:'Check-in'}).click();
  await page.locator('#sleep').fill('7');
  await page.locator('#wellnessForm button').first().click();
  await page.waitForFunction(()=>document.querySelector('#wellnessStatus').textContent.includes('saved'));

@@ -155,9 +155,24 @@ class AccountTests(TestCase):
         login = self.client.get("/accounts/login/")["Content-Security-Policy"]
         self.assertIn("default-src 'none'", login)
         self.assertIn("frame-ancestors 'none'", login)
+        self.assertIn("style-src 'self';", login)
         home = self.client.get("/")["Content-Security-Policy"]
         self.assertRegex(home, r"style-src 'sha256-[^']+'")
         self.assertNotIn("unsafe-inline", login + home)
+
+    def test_account_pages_share_the_journal_stylesheet(self):
+        css = self.client.get("/styles.css")
+        self.assertEqual(css["Content-Type"], "text/css; charset=utf-8")
+        self.assertIn("<style>" + css.content.decode() + "</style>", self.client.get("/").content.decode())
+        pages = ["/accounts/login/", "/accounts/register/", "/accounts/password-reset/", "/accounts/password-reset/done/",
+                 "/accounts/reset/done/", "/accounts/reset/x/y/", "/accounts/register/confirm/x/"]
+        user = get_user_model().objects.create_user("styled", password="correct horse battery staple")
+        for page in pages + ["/account/", "/accounts/change-password/", "/accounts/delete/"]:
+            if page == "/account/":
+                self.client.force_login(user)
+            with self.subTest(page=page):
+                self.assertContains(self.client.get(page), '<link rel="stylesheet" href="/styles.css">',
+                                    status_code=400 if "confirm" in page else 200)
 
     @override_settings(SECURE_HSTS_SECONDS=2592000)
     def test_hsts_is_sent_only_over_https(self):

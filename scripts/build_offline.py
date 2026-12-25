@@ -33,7 +33,7 @@ def build(output):
     html = html[:start] + '<p id="accountLinks" hidden></p>' + html[end:]
     html = html.replace("<head>", '<head><meta http-equiv="Content-Security-Policy" content="' + CSP + '">', 1)
     html = html.replace("</head>", '<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><meta name="theme-color" content="#164e63"></head>')
-    html = html.replace("</main>", '<section><h2>Offline installation</h2><p id="pwaStatus" role="status">Preparing offline files…</p><button id="installApp" hidden>Install app</button></section></main>')
+    html = html.replace("</main>", '<section data-view="settings" hidden><h2>Offline installation</h2><p id="pwaStatus" role="status">Preparing offline files…</p><button id="installApp" hidden>Install app</button></section></main>')
     html = html.replace("</body>", '<script type="module" src="./pwa-register.mjs"></script></body>')
     (output / "index.html").write_text(html, encoding="utf-8")
     generate(output, ASSETS)

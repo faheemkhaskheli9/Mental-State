@@ -16,9 +16,25 @@ try{
  await page.waitForFunction(()=>document.querySelector('#pwaStatus').textContent.includes('Offline files are ready'));
  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
  await page.waitForSelector('#setup',{state:'visible'});
+ // One tab at a time, and none of them wider than a small phone.
+ const tab=name=>page.locator('#tabs button',{hasText:name}).click();
+ const parts={Practice:'#setup','Check-in':'#wellness',Progress:'#dashboard',Questions:'#custom',Settings:'#backupPanel'};
+ const fits=async name=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.table-wrap,#tabs')].every(e=>e.scrollWidth<=e.clientWidth)),name+' is too wide');
+ const desktop=page.viewportSize();
+ await page.setViewportSize({width:360,height:740});
+ for(const name in parts){
+  await tab(name);
+  assert.equal(await page.locator('#tabs [aria-current=page]').textContent(),name);
+  for(const [other,id] of Object.entries(parts))assert.equal(await page.locator(id).isVisible(),other===name,name+' '+id);
+  assert.equal(await page.locator('#pwaStatus').isVisible(),name==='Settings');
+  await fits(name);
+ }
+ await page.setViewportSize(desktop);
+ await tab('Practice');
  await page.locator('#category').selectOption('Arithmetic');
  await page.locator('#count').fill('1');
  await page.locator('#start').click();
+ assert.equal(await page.locator('#tabs').isVisible(),false);
  const prompt=await page.locator('#prompt').textContent();
  const numbers=prompt.match(/\d+/g).map(Number);
  // Keyboard only: the answer has focus, Enter submits and focus moves to the summary.
@@ -28,6 +44,7 @@ try{
  await page.keyboard.press('Enter');
  await page.waitForSelector('#result',{state:'visible'});
  assert.equal(await focused(),'summary');
+ assert.equal(await page.locator('#tabs').isVisible(),true);
  assert.match(await page.locator('#summary').textContent(),/1 \/ 1 correct/);
  assert.match(await page.locator('#details').textContent(),/Expected answer:/);
  assert.match(await page.locator('#details').textContent(),/Your answer:/);
@@ -44,6 +61,7 @@ try{
  await page.goto(url+'#journal');
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
+ await tab('Questions');
  await page.locator('#customPrompt').fill('Capital of Pakistan?');
  await page.locator('#kind').selectOption('choice');
  await page.locator('#options').fill('Islamabad\nKarachi');
@@ -65,13 +83,21 @@ try{
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
  assert.equal(await page.locator('#details li').count(),0);
+ await tab('Progress');
  await page.locator('#dashFormat').selectOption('written');
  assert.match(await page.locator('#history').textContent(),/Written recall/);
  assert.equal(await page.locator('#history li').count(),1);
+ await tab('Check-in');
  await page.locator('#wellnessDate').fill(new Date().toISOString().slice(0,10));
  await page.locator('#sleep').fill('7');
  await page.locator('#wellnessForm button[type="submit"], #wellnessForm button:not([type])').first().click();
  await page.waitForFunction(()=>document.querySelector('#wellnessStatus').textContent.includes('saved'));
+ // On a phone every value and both buttons of a daily entry are on screen.
+ await page.setViewportSize({width:360,height:740});
+ await fits('Daily entries');
+ for(const label of ['Edit','Delete']){const box=await page.locator('#wellnessRows button',{hasText:label}).boundingBox();assert.ok(box.x>=0&&box.x+box.width<=360,label+' is cut off')}
+ assert.equal(await page.locator('#wellnessRows').getByRole('cell').count(),6);
+ await page.setViewportSize(desktop);
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
  assert.match(await page.locator('#wellnessRows').textContent(),/7/);
@@ -107,6 +133,7 @@ try{
  // Backup, erase and restore entirely offline.
  const lastBackup=()=>page.locator('#backupLast').textContent();
  assert.match(await lastBackup(),/No backup saved/);
+ await tab('Settings');
  const pass='offline integration backup passphrase';
  await page.locator('#backupPass').fill(pass);
  await page.locator('#backupConfirm').fill(pass);
@@ -120,10 +147,12 @@ try{
  const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#backupDownload').click()]);
  assert.equal(await readFile(await file.path(),'utf8'),backup);
  assert.match(await lastBackup(),/Last backup: today/);
+ await tab('Progress');
  page.once('dialog',d=>d.accept());
  await page.locator('#erase').click();
  await page.waitForFunction(()=>document.querySelector('#history li')===null&&document.querySelector('#customList li')===null);
  assert.match(await lastBackup(),/No backup saved/);
+ await tab('Settings');
  await page.locator('#backupText').fill(backup);
  await page.locator('#backupPass').fill('wrong offline passphrase');
  await page.locator('#backupRestore').click();
@@ -137,6 +166,7 @@ try{
  await page.waitForSelector('#setup',{state:'visible'});
  assert.match(await lastBackup(),/Last backup: today/);
  assert.equal(await page.locator('#backupNudge').isVisible(),false);
+ await tab('Progress');
  await page.locator('#dashFormat').selectOption('');
  assert.equal(await page.locator('#history li').count(),4);
  assert.match(await page.locator('#customList').textContent(),/Capital of Pakistan/);
@@ -147,6 +177,7 @@ try{
  assert.equal(plain.keys,1);assert.equal(plain.records.length,6);
  assert.ok(plain.records.every(r=>!r.includes('record_id')&&!r.includes('Pakistan')));
  const lock='offline journal passphrase';
+ await tab('Settings');
  await page.locator('#lockPass').fill(lock);
  await page.locator('#lockConfirm').fill(lock);
  await page.locator('#lockSet').click();
@@ -155,6 +186,7 @@ try{
  await page.reload();
  await page.waitForSelector('#unlockPanel',{state:'visible'});
  assert.equal(await page.locator('#journalContent').isVisible(),false);
+ assert.equal(await page.locator('#tabs').isVisible(),false);
  assert.equal(await page.locator('#history li').count(),0);
  await page.locator('#unlockPass').fill('wrong journal passphrase');
  await page.keyboard.press('Enter');
@@ -163,6 +195,7 @@ try{
  await page.keyboard.press('Enter');
  await page.waitForSelector('#setup',{state:'visible'});
  assert.equal(await page.locator('#history li').count(),4);
+ await tab('Settings');
  await page.locator('#lockNow').click();
  await page.waitForSelector('#unlockPanel',{state:'visible'});
  assert.equal(await page.locator('#history li').count(),0);
@@ -171,5 +204,5 @@ try{
  await page.waitForSelector('#setup',{state:'visible'});
  assert.equal((await stored()).records.length,0);
  assert.deepEqual(errors,[]);
- console.log('Offline reload, scoring, persistent history, wellness, keyboard use and journal lock passed');
+ console.log('Tabs, phone layout, offline reload, scoring, persistent history, wellness, keyboard use and journal lock passed');
 }finally{await browser?.close();server.kill()}

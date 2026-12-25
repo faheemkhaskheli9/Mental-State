@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{% endblock %} | Mental State</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<main>
+<p><a class="brand" href="/">Mental State</a></p>
+<section>
+<h1>{% block heading %}{% endblock %}</h1>
+{% block content %}{% endblock %}
+</section>
+{% block footer %}<p><a href="/accounts/login/">Sign in</a> · <a href="/account/">Account</a> · <a href="/">Guest practice</a></p>{% endblock %}
+</main>
+</body>
+</html>

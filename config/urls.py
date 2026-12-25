@@ -4,6 +4,7 @@ from journal import views, accounts
 from django.conf import settings
 urlpatterns = [
     path("", views.frontend, {"name": "index.html"}),
+    path("styles.css", views.stylesheet),
     path("assets/<str:name>", views.frontend),
     path("accounts/login/", accounts.LoginView.as_view()),
     path("accounts/logout/", auth.LogoutView.as_view()),
