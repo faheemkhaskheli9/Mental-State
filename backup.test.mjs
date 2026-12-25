@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encryptBackup,decryptBackup,validateSnapshot,MAX_BACKUP_TEXT,MAX_PLAINTEXT} from './backup.mjs';
+import {encryptBackup,decryptBackup,validateSnapshot,backupFile,backupReminder,MAX_BACKUP_TEXT,MAX_PLAINTEXT} from './backup.mjs';
 const pass='a long unique backup passphrase';
 const fixture=()=>({revision:7,history:[{record_id:'s',category:'AI',difficulty:'easy',date:'2026-12-07',total:1,scored:1,correct:1,seconds:2,version:2,skipped:0,answer_format:'written',question_ids:['12345678']}],custom:[{record_id:'q',category:'Personal',difficulty:'easy',kind:'choice',prompt:'Private question سنڌي',answer:'yes',options:['yes','no'],aliases:['affirmative']}],checkins:[{date:'2026-12-07',sleep:7,mood:3,stress:null,fatigue:null}]});
+// Each question holds about 500 KB of options.
+const large=count=>{const s=fixture(),options=['yes',...Array.from({length:499},(_,i)=>String(i).padEnd(1000,'x'))];s.custom=Array.from({length:count},(_,i)=>({...s.custom[0],record_id:String(i),answer:'yes',options,aliases:[]}));return s};
 test('encrypted backups round trip all supported data, with random salt and IV',async()=>{
  const s=fixture(),a=await encryptBackup(s,pass),b=await encryptBackup(s,pass);
  assert.notEqual(a,b);assert.notEqual(JSON.parse(a).salt,JSON.parse(b).salt);assert.notEqual(JSON.parse(a).iv,JSON.parse(b).iv);
@@ -17,6 +19,26 @@ test('reject invalid records, duplicates, unknown fields and malformed envelopes
  for(const mutate of [s=>s.history.push(s.history[0]),s=>s.history[0].correct=2,s=>s.custom[0].aliases=['no'],s=>s.custom[0].prompt='',s=>s.checkins[0].sleep=25,s=>s.checkins.push(s.checkins[0]),s=>s.history[0].response='private',s=>s.history[0].question_ids=['bad']]){const s=fixture();mutate(s);assert.throws(()=>validateSnapshot(s),/Invalid/)}
  await assert.rejects(encryptBackup(fixture(),'short'),/12–256/);await assert.rejects(decryptBackup('x'.repeat(MAX_BACKUP_TEXT+1),pass),/too large/);
  await assert.rejects(decryptBackup('{"format":"mental-state-backup-v1","salt":"bad"}',pass),/could not be opened/);
- const s=fixture();s.custom=Array.from({length:Math.ceil(MAX_PLAINTEXT/400)},(_,i)=>({...s.custom[0],record_id:String(i),prompt:'x'.repeat(500)}));await assert.rejects(encryptBackup(s,pass),/1 MiB/);
+ await assert.rejects(encryptBackup(large(Math.ceil(MAX_PLAINTEXT/500000)),pass),/32 MiB/);
 });
 test('legacy valid sessions without optional fields remain portable',()=>{const s=fixture();for(const k of ['version','skipped','answer_format','question_ids'])delete s.history[0][k];delete s.custom[0].aliases;assert.deepEqual(validateSnapshot(s).history,s.history)});
+test('journals over 1 MiB can be backed up and restored',async()=>{
+ const s=large(6),raw=await encryptBackup(s,pass);assert.ok(raw.length>3*1024*1024);
+ assert.deepEqual(await decryptBackup(raw,pass),validateSnapshot(s));
+});
+test('only an encrypted backup can be written to a file',async()=>{
+ const raw=await encryptBackup(fixture(),pass);assert.equal(backupFile(` ${raw}\n`),raw);
+ assert.ok(!backupFile(JSON.stringify({...JSON.parse(raw),note:'plain text'})).includes('plain text'));
+ for(const bad of ['','private notes','null','{"history":[]}','{"format":"mental-state-backup-v1"}'])assert.throws(()=>backupFile(bad),/Create or load/);
+});
+test('the reminder is due without a recent backup',()=>{
+ const none='No backup saved on this device yet.',today='2026-12-31';
+ assert.deepEqual(backupReminder(null,today,0),{text:none,due:false});assert.deepEqual(backupReminder(null,today,4),{text:none,due:false});
+ assert.deepEqual(backupReminder(null,today,5),{text:none,due:true});assert.deepEqual(backupReminder('damaged',today,5),{text:none,due:true});
+ assert.deepEqual(backupReminder(today,today,9),{text:'Last backup: today.',due:false});
+ assert.deepEqual(backupReminder('2026-12-30',today,9),{text:'Last backup: yesterday.',due:false});
+ assert.deepEqual(backupReminder('2026-12-02',today,9),{text:'Last backup: 29 days ago.',due:false});
+ assert.deepEqual(backupReminder('2026-12-01',today,9),{text:'Last backup: 30 days ago.',due:true});
+ assert.equal(backupReminder('2026-12-01',today,0).due,false);
+ assert.deepEqual(backupReminder('2027-01-05',today,9),{text:'Last backup: today.',due:false});
+});

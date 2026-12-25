@@ -4,11 +4,13 @@ import {createLocalStore} from './android/native-store.mjs';
 // Mirrors JournalDatabase: rows keep their id, and higher ids are listed first.
 const KINDS=['history','custom','checkins'];
 const make=()=>{
- let revision=0,rows=[];const calls=[];
+ let revision=0,rows=[],day='',chosen='';const calls=[],files=[];
  const ok=state=>JSON.stringify({ok:true,state}),pick=(k,f)=>rows.filter(r=>r.kind===k).sort((a,b)=>b.id-a.id).map(f);
  const add=(kind,row)=>rows.push({id:Math.max(0,...rows.map(r=>r.id))+1,kind,row});
  const read=()=>ok({revision,...Object.fromEntries(KINDS.map(k=>[k,pick(k,r=>r.row)])),ids:Object.fromEntries(KINDS.map(k=>[k,pick(k,r=>r.id)]))});
- return {calls,load:read,
+ return {calls,files,choose:text=>{chosen=text},load:read,
+  lastBackup:()=>day,markBackup(value){day=value},openBackup:()=>'{"ok":true}',
+  saveBackup(...file){files.push(file);return '{"ok":true}'},takeBackup(){const text=chosen;chosen='';return text},
   replace(raw,expected){if(Number(expected)!==revision)return '{"ok":false}';const data=JSON.parse(raw);rows=[];for(const k of KINDS)for(const row of [...data[k]].reverse())add(k,row);revision++;return read()},
   change(raw,expected){if(Number(expected)!==revision)return '{"ok":false}';const data=JSON.parse(raw);calls.push(data);rows=rows.filter(r=>!data.remove.includes(r.id));for(const {kind,row} of data.add)add(kind,row);revision++;return ok({revision})}};
 };
@@ -26,4 +28,15 @@ test('native saves send only the affected record and match a fresh load',async()
  assert.deepEqual(saved,await s.load());
  const removed=await s.removeCheckin('2026-12-07');assert.deepEqual(removed,await s.load());assert.equal(removed.checkins.length,0);
  const count=bridge.calls.length;await s.removeQuestion('missing');assert.equal(bridge.calls.length,count);
+});
+
+test('native backup files and dates go through the bridge',async()=>{
+ const bridge=make(),s=await createLocalStore({bridge});await s.load();
+ assert.equal(s.lastBackup(),null);s.markBackup('2026-12-07');assert.equal(s.lastBackup(),'2026-12-07');
+ s.saveBackupFile('{}','2026-12-07');s.saveBackupFile('{}',null);assert.deepEqual(bridge.files,[['{}','2026-12-07'],['{}','']]);
+ s.openBackupFile();assert.equal(s.takeBackupFile(),null);bridge.choose('backup');assert.equal(s.takeBackupFile(),'backup');assert.equal(s.takeBackupFile(),null);
+ await s.erase();assert.equal(s.lastBackup(),null);
+ bridge.saveBackup=bridge.openBackup=()=>'{"ok":false}';
+ assert.throws(()=>s.saveBackupFile('{}',null),/could not be opened/);assert.throws(()=>s.openBackupFile(),/could not be opened/);
+ delete bridge.openBackup;await assert.rejects(createLocalStore({bridge}),/unavailable/);
 });

@@ -2,6 +2,8 @@ package com.mentalstate.journal;
 
 import android.app.Activity;
 import android.app.KeyguardManager;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
@@ -12,6 +14,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.os.Bundle;
 import android.net.Uri;
 import android.webkit.*;
@@ -21,7 +24,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends Activity implements JournalBridge.Backups {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/assets/index.html";
     private WebView web;
@@ -31,7 +34,9 @@ public final class MainActivity extends Activity {
     private long attempt;
     private CancellationSignal cancellation;
     private TextView lockStatus;
-    private static final int DEVICE_CREDENTIAL = 42;
+    private static final int DEVICE_CREDENTIAL = 42, SAVE_BACKUP = 43, OPEN_BACKUP = 44;
+    // Encrypted backup text only: waiting to be written, and read but not yet taken by the page.
+    private String saving, savingDay, opened = "";
 
     private static boolean trusted(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost())
@@ -134,6 +139,11 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request,result,data);
+        if (request == SAVE_BACKUP || request == OPEN_BACKUP) {
+            Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+            if (request == SAVE_BACKUP) finishSave(uri); else finishOpen(uri);
+            return;
+        }
         if (request != DEVICE_CREDENTIAL || !authenticating) return;
         if (result == RESULT_OK) authenticationSucceeded();
         else { authenticating = false; lockStatus.setText("Not unlocked. Try again."); }
@@ -202,7 +212,7 @@ public final class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient());
-        web.addJavascriptInterface(new JournalBridge(db, gate, token), "JournalNative");
+        web.addJavascriptInterface(new JournalBridge(db, gate, token, this), "JournalNative");
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         Button lock = new Button(this);
@@ -212,6 +222,87 @@ public final class MainActivity extends Activity {
         layout.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(layout);
         web.loadUrl(START);
+    }
+
+    // JournalBridge.Backups: called on a WebView thread while the gate is held.
+    @Override public void save(String text, String day) {
+        runOnUiThread(() -> {
+            saving = text;
+            savingDay = day;
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .putExtra(Intent.EXTRA_TITLE, "mental-state-encrypted-backup.json");
+            if (!showFiles(intent.setType("application/json"), SAVE_BACKUP)) saving = savingDay = null;
+        });
+    }
+    @Override public void open() {
+        // Some file providers do not label .json files, so allow every type and check the content.
+        runOnUiThread(() -> showFiles(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*"), OPEN_BACKUP));
+    }
+    @Override public String take() { String text = opened; opened = ""; return text; }
+    @Override public String lastDay() { return BackupFiles.lastDay(this); }
+    @Override public void markDay(String day) { BackupFiles.markDay(this, day); }
+
+    private boolean showFiles(Intent intent, int request) {
+        if (!resumed || !unlocked) return false;
+        try { startActivityForResult(intent.addCategory(Intent.CATEGORY_OPENABLE), request); }
+        catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "This device has no file screen. Copy the encrypted text instead.", Toast.LENGTH_LONG).show();
+            return false;
+        }
+        // Lock now: a file screen that only partly covers the app would not stop it.
+        lockJournal();
+        return true;
+    }
+
+    private void finishSave(Uri uri) {
+        String text = saving, day = savingDay;
+        saving = savingDay = null;
+        if (uri == null) { report("Backup not saved. Authenticate to continue."); return; }
+        Context app = getApplicationContext();
+        report("Saving backup…");
+        new Thread(() -> {
+            String message = "Backup saved. Authenticate to continue.";
+            try {
+                // Android may have closed the app while the file screen was open.
+                if (text == null) {
+                    BackupFiles.discardIfEmpty(app.getContentResolver(), uri);
+                    message = "Backup not saved because Android closed the app. Unlock and create it again.";
+                } else {
+                    BackupFiles.write(app.getContentResolver(), uri, text);
+                    BackupFiles.markDay(app, day);
+                }
+            } catch (Exception | OutOfMemoryError e) {
+                BackupFiles.discardIfEmpty(app.getContentResolver(), uri);
+                message = "Backup could not be saved. Do not rely on that file. Unlock and try again.";
+            }
+            String outcome = message;
+            runOnUiThread(() -> report(outcome));
+        }).start();
+    }
+
+    private void finishOpen(Uri uri) {
+        if (uri == null) { report("No backup file opened. Authenticate to continue."); return; }
+        Context app = getApplicationContext();
+        report("Reading backup file…");
+        new Thread(() -> {
+            String text = null;
+            try { text = BackupFiles.read(app.getContentResolver(), uri); }
+            catch (Exception | OutOfMemoryError e) { /* Reported below without details. */ }
+            String read = text == null ? "" : text;
+            runOnUiThread(() -> {
+                synchronized (gate) { opened = read; }
+                if (read.isEmpty()) report("That backup file could not be read.");
+                else if (unlocked) report("Backup file ready. Lock and unlock the journal to load it.");
+                else report("Backup file ready. Authenticate to load it.");
+            });
+        }).start();
+    }
+
+    /** Shows a file outcome, which may arrive after the journal was unlocked again. */
+    private void report(String message) {
+        if (isDestroyed()) return;
+        if (unlocked) Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+        else lockStatus.setText(message);
     }
 
     private void disposeWeb() {

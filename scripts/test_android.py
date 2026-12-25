@@ -8,6 +8,7 @@ class AndroidBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out=build(Path(d)/"assets")
             self.assertIn("JournalNative",(out/"local-store.mjs").read_text())
+            self.assertIn("saveBackupFile",(out/"local-store.mjs").read_text())
             self.assertIn("SQLite",(out/"app.mjs").read_text())
             self.assertTrue((out/"backup.mjs").exists())
             self.assertTrue((out/"lock-ui.mjs").exists())
