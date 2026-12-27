@@ -2,9 +2,10 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-const server=spawn('python',['-m','http.server','8765','--bind','127.0.0.1','--directory','dist/offline'],{stdio:'ignore'});
+const server=spawn('python',['-m','http.server','8765','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
 let browser;
-const url='http://127.0.0.1:8765/';
+// Served from a subfolder, as on GitHub Pages.
+const url='http://127.0.0.1:8765/offline/';
 try{
  for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break}catch{}await new Promise(r=>setTimeout(r,100))}
  browser=await chromium.launch({headless:true});
@@ -58,6 +59,15 @@ try{
  await page.waitForSelector('#setup',{state:'visible'});
  assert.match(await page.locator('#history').textContent(),/1\/1 scored correctly/);
  // In-page fragments must not bypass the offline cache.
+ await tab('Settings');
+ await page.locator('a[href="./privacy.html"]').click();
+ await page.waitForURL(url+'privacy.html');
+ assert.equal(await page.locator('h1').textContent(),'Privacy');
+ await page.setViewportSize({width:360,height:740});
+ await fits('Privacy');
+ await page.setViewportSize(desktop);
+ await page.locator('a[href="./"]').click();
+ await page.waitForSelector('#setup',{state:'visible'});
  await page.goto(url+'#journal');
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});

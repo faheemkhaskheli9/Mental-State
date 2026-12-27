@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse
 import shutil
-from build_offline import ROOT, ASSETS, CSP
+from build_offline import ROOT, ASSETS, CSP, PRIVACY
 from pwa import REGISTRATION
 
 def build(output):
@@ -13,7 +13,7 @@ def build(output):
         raise ValueError("Use an empty output directory")
     output.mkdir(parents=True, exist_ok=True)
     for name in ASSETS:
-        if name not in ("index.html", "app.mjs", "local-store.mjs", REGISTRATION):
+        if name not in ("index.html", "app.mjs", "local-store.mjs", PRIVACY, REGISTRATION):
             shutil.copyfile(ROOT / name, output / name)
     shutil.copyfile(ROOT / "android" / "native-store.mjs", output / "local-store.mjs")
     app = (ROOT / "app.mjs").read_text(encoding="utf-8")

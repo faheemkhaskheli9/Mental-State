@@ -17,6 +17,8 @@ class OfflineBuildTests(unittest.TestCase):
             self.assertIn('data-account-enabled="false"', html)
             self.assertNotIn("/accounts/login/", html)
             self.assertNotIn("/?mode=account", html)
+            self.assertIn('href="./privacy.html"', html)
+            self.assertIn("connect-src 'none'", (out / "privacy.html").read_text())
             self.assertFalse((out / "sync.mjs").exists())
             self.assertTrue((out / "local-store.mjs").exists())
             self.assertTrue((out / "backup.mjs").exists())
