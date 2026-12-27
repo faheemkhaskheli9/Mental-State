@@ -17,7 +17,7 @@ class AndroidBuildTests(unittest.TestCase):
             self.assertNotIn("encrypted in this browser",html)
             self.assertIn("connect-src 'none'",html)
             self.assertNotIn("/accounts/login/",html)
-            for name in ("sync.mjs","sw.js","pwa-register.mjs","manifest.webmanifest"):
+            for name in ("sync.mjs","sw.js","pwa-register.mjs","manifest.webmanifest","privacy.html"):
                 self.assertFalse((out/name).exists())
 
 if __name__=="__main__":

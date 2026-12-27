@@ -24,7 +24,7 @@ def png(size):
 
 def generate(output, assets):
     manifest = {
-        "id": "./", "name": "Mental State — Local Journal", "short_name": "Mental State",
+        "id": "./mental-state-journal", "name": "Mental State — Local Journal", "short_name": "Mental State",
         "start_url": "./", "scope": "./", "display": "standalone",
         "theme_color": "#164e63", "background_color": "#f1f5f9",
         "icons": [{"src": f"icon-{size}.png", "sizes": f"{size}x{size}", "type":"image/png", "purpose":"any maskable"} for size in (192,512)],
@@ -71,7 +71,7 @@ self.addEventListener('fetch', event => {
   if(!ASSETS.has(key)) return; // Never intercept account routes, APIs or arbitrary files.
   event.respondWith((async()=>{
     const cached=await (await caches.open(CACHE)).match(key);
-    return cached || new Response('Offline app files unavailable. Restart from the local server.',{status:503});
+    return cached || new Response('Offline app files unavailable. Go online and reload.',{status:503});
   })());
 });
 """

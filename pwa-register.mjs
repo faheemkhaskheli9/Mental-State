@@ -8,6 +8,6 @@ if('serviceWorker' in navigator&&window.isSecureContext){
  try{
   await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
   await navigator.serviceWorker.ready;
-  status.textContent='Offline files are ready. Use the browser menu to install or add to your home screen. You can reopen this address without the server.';
- }catch{status.textContent='Offline setup failed. Keep the local server running and reload to retry.'}
+  status.textContent='Offline files are ready. Use the browser menu to install or add to your home screen. You can reopen this address without internet.';
+ }catch{status.textContent='Offline setup failed. Check your connection and reload to retry.'}
 }else status.textContent='Offline installation requires a supported browser on HTTPS or localhost.';
