@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
-const server=spawn('python',['-m','http.server','8765','--bind','127.0.0.1','--directory','dist'],{stdio:'ignore'});
+const server=spawn('python',['scripts/serve_offline.py','8765','--directory','dist'],{stdio:'ignore'});
 let browser;
 // Served from a subfolder, as on GitHub Pages.
 const url='http://127.0.0.1:8765/offline/';
