@@ -54,6 +54,7 @@ class OfflineBuildTests(unittest.TestCase):
 
     def test_scripts_run_despite_wrong_system_file_types(self):
         # Same effect as a Windows registry that lists scripts as plain text.
+        mimetypes.init()  # Otherwise the first lookup replaces the patched table.
         wrong = {".mjs": "text/plain", ".js": "text/plain"}
         with tempfile.TemporaryDirectory() as tmp, patch.dict(mimetypes.types_map, wrong):
             self.assertEqual(mimetypes.guess_type("app.mjs")[0], "text/plain")
