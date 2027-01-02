@@ -7,12 +7,12 @@ class AndroidBuildTests(unittest.TestCase):
     def test_android_is_native_only(self):
         with tempfile.TemporaryDirectory() as d:
             out=build(Path(d)/"assets")
-            self.assertIn("JournalNative",(out/"local-store.mjs").read_text())
-            self.assertIn("saveBackupFile",(out/"local-store.mjs").read_text())
-            self.assertIn("SQLite",(out/"app.mjs").read_text())
+            self.assertIn("JournalNative",(out/"local-store.mjs").read_text(encoding="utf-8"))
+            self.assertIn("saveBackupFile",(out/"local-store.mjs").read_text(encoding="utf-8"))
+            self.assertIn("SQLite",(out/"app.mjs").read_text(encoding="utf-8"))
             self.assertTrue((out/"backup.mjs").exists())
             self.assertTrue((out/"lock-ui.mjs").exists())
-            html=(out/"index.html").read_text()
+            html=(out/"index.html").read_text(encoding="utf-8")
             self.assertIn("encrypted in the app's private storage",html)
             self.assertNotIn("encrypted in this browser",html)
             self.assertIn("connect-src 'none'",html)
