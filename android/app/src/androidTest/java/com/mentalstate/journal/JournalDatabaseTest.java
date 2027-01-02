@@ -4,8 +4,11 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.os.SystemClock;
 import android.util.Base64;
+import android.util.Log;
 import java.security.KeyStore;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -60,6 +63,39 @@ public class JournalDatabaseTest {
         assertEquals(1,db.replace(large,0).getLong("revision"));
         assertEquals(filler.length,db.load().getJSONArray("history").getJSONObject(0).getString("note").length());
         assertEquals(2,db.replace(PAYLOAD,1).getLong("revision"));
+    }
+
+    // Three sessions and a check-in a day, as the app stores them. The times are in the log of the test report.
+    @Test public void tenYearsOfRecordsStayUsable() throws Exception {
+        int days = 3650;
+        JSONArray history = new JSONArray(), checkins = new JSONArray();
+        for (int i = 0; i < days * 3; i++) history.put(new JSONObject()
+                .put("record_id", "00000000-0000-4000-8000-" + String.format(java.util.Locale.ROOT, "%012d", i))
+                .put("version", 2).put("task_version", 2).put("date", "2026-12-07").put("category", "Deduction")
+                .put("difficulty", "medium").put("total", 5).put("scored", 5).put("correct", 4).put("skipped", 0)
+                .put("seconds", 61.123456789).put("answer_format", "standard")
+                .put("question_ids", new JSONArray("[\"00000001\",\"00000002\",\"00000003\",\"00000004\",\"00000005\"]")));
+        for (int i = 0; i < days; i++) checkins.put(new JSONObject()
+                .put("date", "day" + i).put("sleep", 7.5).put("mood", 4).put("stress", 2).put("fatigue", 3));
+        String journal = new JSONObject().put("history", history).put("custom", new JSONArray()).put("checkins", checkins).toString();
+        long start = SystemClock.elapsedRealtime();
+        db.replace(journal, 0);
+        start = logTime("restore", start);
+        int size = db.load().toString().length();
+        start = logTime("read " + size + " characters", start);
+        addSession("newest", 1);
+        logTime("save one session", start);
+        JSONObject state = db.load();
+        assertEquals(days * 3 + 1, state.getJSONArray("history").length());
+        assertEquals(days, state.getJSONArray("checkins").length());
+        assertEquals("newest", state.getJSONArray("history").getJSONObject(0).getString("record_id"));
+        assertEquals(history.getJSONObject(0).toString(), state.getJSONArray("history").getJSONObject(1).toString());
+    }
+
+    private static long logTime(String step, long start) {
+        long now = SystemClock.elapsedRealtime();
+        Log.i("LargeJournal", step + ": " + (now - start) + " ms");
+        return now;
     }
 
     @Test public void invalidPayloadDoesNotChangeDatabase() throws Exception {
