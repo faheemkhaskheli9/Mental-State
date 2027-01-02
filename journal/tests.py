@@ -44,6 +44,15 @@ class ApiTests(TestCase):
         self.assertEqual(self.post("/api/v1/checkins/", {"date": self.record["date"], "sleep": 25}).status_code, 400)
         self.assertEqual(self.post("/api/v1/questions/", {"record_id": self.record["record_id"], "kind": "choice", "prompt": "x", "difficulty": "easy", "answer": "y", "options": ["a", "b"]}).status_code, 400)
 
+    def test_task_version_is_kept_and_checked(self):
+        url = "/api/v1/sessions/"
+        self.assertEqual(self.post(url, self.record).json()["task_version"], 1)
+        written = {**self.record, "category": "Deduction", "answer_format": "written", "task_version": 2}
+        self.assertEqual(self.post(url, written).json()["task_version"], 2)
+        self.assertEqual(self.client.get(url).json()["items"][0]["task_version"], 2)
+        for bad in (0, 101, "2", None):
+            self.assertEqual(self.post(url, {**self.record, "task_version": bad}).status_code, 400)
+
     def test_checkins_and_questions(self):
         checkin = {"date": self.record["date"], "sleep": 0, "mood": 3}
         self.assertEqual(self.post("/api/v1/checkins/", checkin).status_code, 201)

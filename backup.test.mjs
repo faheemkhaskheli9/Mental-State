@@ -22,6 +22,10 @@ test('reject invalid records, duplicates, unknown fields and malformed envelopes
  await assert.rejects(encryptBackup(large(Math.ceil(MAX_PLAINTEXT/500000)),pass),/32 MiB/);
 });
 test('legacy valid sessions without optional fields remain portable',()=>{const s=fixture();for(const k of ['version','skipped','answer_format','question_ids'])delete s.history[0][k];delete s.custom[0].aliases;assert.deepEqual(validateSnapshot(s).history,s.history)});
+test('the task version is kept and checked',()=>{
+ const s=fixture();Object.assign(s.history[0],{category:'Deduction',task_version:1});delete s.history[0].question_ids;assert.equal(validateSnapshot(s).history[0].task_version,1);
+ for(const bad of [0,1.5,'2',null,101]){s.history[0].task_version=bad;assert.throws(()=>validateSnapshot(s),/Invalid/)}
+});
 test('journals over 1 MiB can be backed up and restored',async()=>{
  const s=large(6),raw=await encryptBackup(s,pass);assert.ok(raw.length>3*1024*1024);
  assert.deepEqual(await decryptBackup(raw,pass),validateSnapshot(s));

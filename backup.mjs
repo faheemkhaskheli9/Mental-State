@@ -15,9 +15,10 @@ const only=(r,keys)=>obj(r)&&Object.keys(r).every(k=>keys.includes(k));
 const unique=(rows,key)=>new Set(rows.map(r=>r[key])).size===rows.length;
 const id=r=>text(r.record_id,128);
 function session(r){
- if(!only(r,['record_id','date','category','difficulty','total','scored','correct','seconds','version','skipped','answer_format','reaction','question_ids'])||
+ if(!only(r,['record_id','date','category','difficulty','total','scored','correct','seconds','version','task_version','skipped','answer_format','reaction','question_ids'])||
  !id(r)||!validDate(r.date)||!categories.includes(r.category)||!levels.includes(r.difficulty)||!int(r.total,1,20)||!int(r.scored,0,r.total)||!int(r.correct,0,r.scored)||!finite(r.seconds))fail();
  if(r.version!==undefined&&!int(r.version,1,2))fail();
+ if(r.task_version!==undefined&&!int(r.task_version,1,100))fail();
  if(r.skipped!==undefined&&(!int(r.skipped,0,r.total)||r.correct>r.total-r.skipped))fail();
  if(r.answer_format!==undefined&&!(r.answer_format==='standard'||(r.answer_format==='written'&&convertibleCategories.includes(r.category))))fail();
  if(r.reaction!=null){const t=r.reaction;if(r.category!=='Reaction'||!only(t,['valid','early','medianMs'])||!int(t.valid,0,r.correct)||!int(t.early,0,r.total-r.correct)||!(t.valid===0?t.medianMs===null:finite(t.medianMs)))fail()}

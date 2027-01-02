@@ -2,7 +2,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 
-CATEGORIES = ("Arithmetic", "Logic", "Pattern", "Memory", "Attention", "AI", "Programming", "Medical", "Visual", "Spatial", "Reaction", "Personal")
+CATEGORIES = ("Arithmetic", "Logic", "Pattern", "Deduction", "Memory", "Attention", "AI", "Programming", "Medical", "Visual", "Spatial", "Reaction", "Personal")
 LEVELS = ("easy", "medium", "hard", "expert")
 
 class SessionResult(models.Model):
@@ -12,6 +12,7 @@ class SessionResult(models.Model):
     category = models.CharField(max_length=20)
     difficulty = models.CharField(max_length=8)
     answer_format = models.CharField(max_length=8, default='standard')
+    task_version = models.PositiveSmallIntegerField(default=1)
     total = models.PositiveSmallIntegerField()
     scored = models.PositiveSmallIntegerField()
     correct = models.PositiveSmallIntegerField()

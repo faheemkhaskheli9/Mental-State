@@ -1,4 +1,4 @@
-import {levels} from './engine.mjs';
+import {levels,taskVersion} from './engine.mjs';
 import {filterHistory} from './dashboard.mjs';
 export const XP_MULTIPLIER={easy:1,medium:1.25,hard:1.5,expert:2};
 // 10 XP per correct answer plus 25 for the session, only if something was answered.
@@ -7,7 +7,7 @@ export function sessionXp(h){return h.total>(h.skipped??0)?Math.round((h.correct
 export function practiceDays(history,today){return new Set(filterHistory(history,{range:'week',today}).filter(h=>sessionXp(h)>0).map(h=>h.date)).size}
 // Descriptive practice statistics, not health assessments.
 export function comparable(history,category,difficulty,count,format='standard'){
- return history.filter(r=>r&&r.version===2&&(r.answer_format??'standard')===format&&r.category===category&&r.difficulty===difficulty&&r.total===count&&r.scored===count&&Number.isInteger(r.correct)&&r.correct>=0&&r.correct<=count&&Number.isFinite(r.seconds)&&r.seconds>=0&&r.skipped===0);
+ return history.filter(r=>r&&r.version===2&&(r.task_version??1)===taskVersion(category)&&(r.answer_format??'standard')===format&&r.category===category&&r.difficulty===difficulty&&r.total===count&&r.scored===count&&Number.isInteger(r.correct)&&r.correct>=0&&r.correct<=count&&Number.isFinite(r.seconds)&&r.seconds>=0&&r.skipped===0);
 }
 export function baseline(history,category,difficulty,count,format='standard'){
  if((category==='Personal'||category==='Reaction')||count<5)return null;
