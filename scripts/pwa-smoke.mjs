@@ -271,6 +271,24 @@ try{
  await ios.waitForSelector('#result',{state:'visible'});
  assert.equal(await ios.locator('#details li').count(),3);
  assert.match(await ios.locator('#details li').first().textContent(),/From tallest to shortest|contradict each other/);
+ // The Android page, with a stand-in for its database: Medical cannot be started, but old results stay visible.
+ const android=await browser.newContext({viewport:{width:360,height:740}});
+ android.setDefaultTimeout(15000);
+ await android.addInitScript(()=>{
+  const row={record_id:'old',version:2,date:'2026-12-09',category:'Medical',difficulty:'easy',total:5,scored:5,correct:4,skipped:0,seconds:30};
+  const state=JSON.stringify({ok:true,state:{revision:1,history:[row],custom:[],checkins:[],ids:{history:[1],custom:[],checkins:[]}}});
+  const none=()=>'';
+  globalThis.JournalNative={load:()=>state,replace:none,change:none,lastBackup:none,markBackup:none,saveBackup:none,openBackup:none,takeBackup:none};
+ });
+ const app=await android.newPage();app.on('pageerror',e=>errors.push(e.message));
+ await app.goto(url.replace('/offline/','/android/'));
+ await app.waitForSelector('#setup',{state:'visible'});
+ const choices=id=>app.locator(id+' option').allTextContents();
+ assert.ok(!(await choices('#category')).includes('Medical'));
+ assert.ok((await choices('#category')).includes('Programming'));
+ assert.ok((await choices('#dashCategory')).includes('Medical'));
+ assert.match(await app.locator('#history').textContent(),/Medical \/ easy .* 4\/5 scored correctly/);
+ assert.ok((await page.locator('#category option').allTextContents()).includes('Medical'));
  assert.deepEqual(errors,[]);
  console.log('Tabs, phone layout, offline reload, scoring, persistent history, wellness, keyboard use and journal lock passed');
 }finally{await browser?.close();server.kill()}

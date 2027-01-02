@@ -18,7 +18,8 @@ jobs:
       - run: node --test *.test.mjs
       - run: python scripts/test_offline.py
       - run: python scripts/build_offline.py
-
+      # Only for the smoke test. The published site is dist/offline.
+      - run: python scripts/build_android.py --output dist/android
       - run: npx playwright install --with-deps chromium
       - run: node scripts/pwa-smoke.mjs
       # Publish the exact files the steps above tested, from main only.
