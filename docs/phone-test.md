@@ -68,7 +68,18 @@ TalkBack reads the screen aloud. Turn it on under Android **Settings → Accessi
 
 While it is on: **swipe right** for the next item, **swipe left** for the previous one, and **double-tap** to press the item you heard. To stop, go back to the same setting and switch it off. Google lists [all gestures here](https://support.google.com/accessibility/android/answer/6151827).
 
-Try not to look at the screen:
+**First opening after installing.** In tests on virtual phones, Android sometimes left the tab buttons out of what it tells screen readers when a newly installed app was opened for the first time. So check this before anything else:
+
+1. Finish part D first. Then uninstall the app and install `mental-state-new.apk` again, but do not open it yet. This deletes the test records, which you no longer need.
+2. Turn TalkBack on. Only then open the app and unlock it.
+3. Swipe right from the top of the page.
+   - [ ] You hear all five tabs: **Practice**, **Check-in**, **Progress**, **Questions** and **Settings**.
+4. Press **Lock journal**, unlock again and swipe right from the top once more.
+   - [ ] You hear all five tabs again.
+
+If a tab is missing, write down which ones, and whether it was the first or the second opening. Then touch the place where the tab should be and write down what you hear.
+
+**Everything else.** Try not to look at the screen:
 
 - [ ] Every tab, button and field says what it is. Nothing is only "button" or "unlabelled".
 - [ ] The chosen tab and the chosen difficulty are announced as selected or pressed.
