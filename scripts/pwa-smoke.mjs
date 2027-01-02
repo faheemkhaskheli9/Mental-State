@@ -46,12 +46,12 @@ try{
  await page.locator('#start').click();
  assert.equal(await page.locator('#tabs').isVisible(),false);
  const prompt=await page.locator('#prompt').textContent();
- const numbers=prompt.match(/\d+/g).map(Number);
+ const [,a,sign,b]=prompt.match(/^(\d+) ([+−]) (\d+)$/);
  // Keyboard only: the answer has focus, Enter submits and focus moves to the summary.
  const focused=()=>page.evaluate(()=>document.activeElement.id||document.activeElement.name);
  assert.equal(await focused(),'answer');
  await accessible('Question');
- await page.keyboard.type(String(numbers[0]+numbers[1]));
+ await page.keyboard.type(String(sign==='+'?Number(a)+Number(b):a-b));
  await page.keyboard.press('Enter');
  await page.waitForSelector('#result',{state:'visible'});
  assert.equal(await focused(),'summary');
@@ -279,7 +279,8 @@ try{
  android.setDefaultTimeout(15000);
  await android.addInitScript(()=>{
   const row={record_id:'old',version:2,date:'2026-12-09',category:'Medical',difficulty:'easy',total:5,scored:5,correct:4,skipped:0,seconds:30};
-  const state=JSON.stringify({ok:true,state:{revision:1,history:[row],custom:[],checkins:[],ids:{history:[1],custom:[],checkins:[]}}});
+  const repeated=[5,5,4,3,2,2].map((correct,i)=>({...row,record_id:'repeated'+i,category:'Programming',difficulty:'expert',answer_format:'written',correct,seconds:200+i*100}));
+  const history=[...repeated,row],state=JSON.stringify({ok:true,state:{revision:1,history,custom:[],checkins:[],ids:{history:history.map((_,i)=>i+1),custom:[],checkins:[]}}});
   const none=()=>'';
   globalThis.JournalNative={load:()=>state,replace:none,change:none,lastBackup:none,markBackup:none,saveBackup:none,openBackup:none,takeBackup:none,practice:open=>{globalThis.practising=open}};
  });
@@ -292,6 +293,18 @@ try{
  assert.ok((await choices('#dashCategory')).includes('Medical'));
  assert.match(await app.locator('#history').textContent(),/Medical \/ easy .* 4\/5 scored correctly/);
  assert.ok((await page.locator('#category option').allTextContents()).includes('Medical'));
+ // Six comparable sessions fill the first-and-latest table, which fits a small phone and ignores the period.
+ await app.locator('#tabs button',{hasText:'Progress'}).click();
+ await app.locator('#range').selectOption('week');
+ assert.deepEqual(await app.locator('#changeRows td').allTextContents(),['Programming, expert, 5 tasks, written recall','6','40% · 120.0\u00a0s','100% · 60.0\u00a0s']);
+ assert.equal(await app.locator('#changeEmpty').isVisible(),false);
+ assert.ok(await app.locator('#changeTable').evaluate(e=>e.scrollWidth<=e.clientWidth),'First and latest sessions is too wide');
+ await app.evaluate(axe);
+ assert.deepEqual(await app.evaluate(async()=>(await globalThis.axe.run('#dashboard')).violations.map(v=>v.id)),[]);
+ await app.locator('#dashDifficulty').selectOption('easy');
+ assert.equal(await app.locator('#changeTable').isVisible(),false);
+ assert.equal(await app.locator('#changeEmpty').isVisible(),true);
+ await app.locator('#tabs button',{hasText:'Practice'}).click();
  // Folding and unfolding a phone keeps the session, the typed answer and the focus, and nothing is wider than the screen.
  await app.locator('#category').selectOption('Arithmetic');
  await app.locator('#start').click();

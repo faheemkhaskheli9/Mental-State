@@ -1,4 +1,4 @@
-// Generated number sequences and deduction puzzles. Each must have exactly one answer; reasoning.test.mjs solves them independently.
+// Generated sums, number sequences and deduction puzzles. Each must have exactly one answer; reasoning.test.mjs solves them independently.
 const between=(rng,low,high)=>low+Math.floor(rng()*(high-low+1));
 const pick=(rng,items)=>items[Math.floor(rng()*items.length)];
 function shuffled(items,rng){const a=[...items];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -24,6 +24,28 @@ const RULES=[
 export function patternTask(level,rng=Math.random){
  const {terms,why}=pick(rng,RULES[level-1])(rng);
  return {prompt:terms.slice(0,SHOWN).join(', ')+', ?',answer:String(terms[SHOWN]),why};
+}
+
+// Two kinds of sum per level. Every answer is a whole number above zero, so no keyboard needs a minus sign or a decimal point.
+const SUMS=[
+ [
+  rng=>{const a=between(rng,1,10),b=between(rng,2,10);return [a+' + '+b,a+b]},
+  rng=>{const left=between(rng,1,10),b=between(rng,2,10);return [(left+b)+' − '+b,left]}
+ ],[
+  rng=>{const a=between(rng,11,60),b=between(rng,11,39);return [a+' + '+b,a+b]},
+  rng=>{const left=between(rng,5,60),b=between(rng,11,39);return [(left+b)+' − '+b,left]}
+ ],[
+  rng=>{const a=between(rng,11,30),b=between(rng,3,12);return [a+' × '+b,a*b]},
+  rng=>{const each=between(rng,6,20),b=between(rng,3,12);return [each*b+' ÷ '+b,each]}
+ ],[
+  // The smallest product is 33, so taking away at most 30 stays above zero.
+  rng=>{const a=between(rng,11,25),b=between(rng,3,12),c=between(rng,5,30),add=rng()<0.5;return ['('+a+' × '+b+')'+(add?' + ':' − ')+c,add?a*b+c:a*b-c]},
+  rng=>{const a=between(rng,11,40),b=between(rng,11,40),c=between(rng,3,9);return ['('+a+' + '+b+') × '+c,(a+b)*c]}
+ ]
+];
+export function arithmeticTask(level,rng=Math.random){
+ const [prompt,answer]=pick(rng,SUMS[level-1])(rng);
+ return {prompt,answer:String(answer)};
 }
 
 const NAMES=['Ada','Ben','Cal','Dia','Eli','Fay','Gus','Hana'];

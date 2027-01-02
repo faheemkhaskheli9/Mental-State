@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {patternTask,deductionTask} from './reasoning.mjs';
+import {arithmeticTask,patternTask,deductionTask} from './reasoning.mjs';
 import {validChoices} from './engine.mjs';
 // Repeatable random numbers (mulberry32), so a failure can be reproduced.
 function seeded(a){return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
@@ -28,6 +28,20 @@ test('every number sequence has one answer under all simple rules',()=>{
    rules.add(why.replace(/\d+/g,'N').replace(/subtract N\.$/,'add N.'));
   }
   assert.equal(rules.size,2,[...rules].join(' | '));
+ }
+});
+test('every sum matches its text and has a whole answer above zero',()=>{
+ const sum=(a,sign,b)=>({'+':a+b,'−':a-b,'×':a*b,'÷':a/b})[sign];
+ for(let level=1;level<=4;level++){
+  const rng=seeded(level),shapes=new Set();
+  for(let i=0;i<20000;i++){
+   const {prompt,answer}=arithmeticTask(level,rng),[,open,a,sign,b,close,sign2,c]=prompt.match(/^(\()?(\d+) ([+−×÷]) (\d+)(\))?(?: ([+−×]) (\d+))?$/);
+   assert.equal(Boolean(open&&close),level===4,prompt);assert.equal(sign2!==undefined,level===4,prompt);
+   const first=sum(Number(a),sign,Number(b)),value=sign2?sum(first,sign2,Number(c)):first;
+   assert.ok(Number.isInteger(value)&&value>0,prompt);assert.equal(answer,String(value),prompt);
+   shapes.add(prompt.replace(/\d+/g,'N'));
+  }
+  assert.equal(shapes.size,level===4?3:2,[...shapes].join(' | '));
  }
 });
 const permutations=a=>a.length<2?[a]:a.flatMap((v,i)=>permutations([...a.slice(0,i),...a.slice(i+1)]).map(rest=>[v,...rest]));
@@ -58,6 +72,6 @@ test('every deduction puzzle has one answer that follows from its text',()=>{
 test('a constant random source still gives a valid puzzle',()=>{
  for(const value of [0,0.3,0.5,0.7,0.999])for(let level=1;level<=4;level++){
   const {prompt,answer,options}=deductionTask(level,()=>value);assert.deepEqual(solve(prompt,options),[answer],prompt);
-  assert.match(patternTask(level,()=>value).answer,/^\d+$/);
+  for(const make of [arithmeticTask,patternTask])assert.match(make(level,()=>value).answer,/^\d+$/);
  }
 });
