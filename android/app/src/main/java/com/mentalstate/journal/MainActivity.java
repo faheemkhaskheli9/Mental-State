@@ -193,6 +193,7 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
         long token = gate.unlock();
         unlocked = true;
         web = new WebView(this);
+        web.setBackgroundColor(0xFF080F1E); // The page's own background, also shown behind the system bars.
         WebView.setWebContentsDebuggingEnabled(false);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);

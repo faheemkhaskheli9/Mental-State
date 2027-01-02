@@ -140,6 +140,14 @@ try{
  await page.waitForSelector('#setup',{state:'visible'});
  const secondLogic=await collectLogic('written');
  assert.equal(new Set([...firstLogic,...secondLogic]).size,10);
+ // Skipping everything earns nothing, and sound stays off until chosen, then is remembered.
+ assert.match(await page.locator('#resultHero').textContent(),/\+0 XP/);
+ assert.equal(await page.locator('#hudWeek').textContent(),'1 / 3 days');
+ assert.equal(await page.locator('#soundToggle').textContent(),'Sound: Off');
+ await page.locator('#soundToggle').click();
+ await page.reload();
+ await page.waitForSelector('#setup',{state:'visible'});
+ assert.equal(await page.locator('#soundToggle').getAttribute('aria-pressed'),'true');
  // Backup, erase and restore entirely offline.
  const lastBackup=()=>page.locator('#backupLast').textContent();
  assert.match(await lastBackup(),/No backup saved/);

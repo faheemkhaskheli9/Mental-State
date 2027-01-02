@@ -26,7 +26,7 @@ def generate(output, assets):
     manifest = {
         "id": "./mental-state-journal", "name": "Mental State — Local Journal", "short_name": "Mental State",
         "start_url": "./", "scope": "./", "display": "standalone",
-        "theme_color": "#164e63", "background_color": "#f1f5f9",
+        "theme_color": "#164e63", "background_color": "#080f1e",
         "icons": [{"src": f"icon-{size}.png", "sizes": f"{size}x{size}", "type":"image/png", "purpose":"any maskable"} for size in (192,512)],
     }
     (output / "manifest.webmanifest").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
