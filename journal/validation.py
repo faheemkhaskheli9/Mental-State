@@ -44,7 +44,7 @@ def session(raw):
     skipped = integer(raw.get("skipped", 0), 0, total)
     category = choice(raw.get("category"), CATEGORIES)
     answer_format = choice(raw.get("answer_format", "standard"), ("standard", "written"))
-    require(answer_format == "standard" or category in ("Logic", "AI", "Programming", "Medical", "Spatial", "Personal"), "Invalid answer format for category.")
+    require(answer_format == "standard" or category in ("Logic", "Deduction", "AI", "Programming", "Medical", "Spatial", "Personal"), "Invalid answer format for category.")
     reaction = raw.get("reaction")
     if reaction is not None:
         require(category == "Reaction" and isinstance(reaction, dict), "Invalid reaction record.")
@@ -56,7 +56,8 @@ def session(raw):
     require(category == "Personal" or scored == total, "Incomplete scoring.")
     require(correct <= total-skipped, "Skipped tasks cannot be correct.")
     return {"date": date_value(raw.get("date")), "category": category,
-            "difficulty": choice(raw.get("difficulty"), LEVELS), "answer_format": answer_format, "total": total,
+            "difficulty": choice(raw.get("difficulty"), LEVELS), "answer_format": answer_format,
+            "task_version": integer(raw.get("task_version", 1), 1, 100), "total": total,
             "scored": scored, "correct": correct, "skipped": skipped,
             "seconds": number(raw.get("seconds"), 0, 86400), "reaction": reaction}
 

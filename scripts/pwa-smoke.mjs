@@ -247,6 +247,16 @@ try{
  await ios.reload();
  await ios.waitForSelector('#setup',{state:'visible'});
  assert.equal(await ios.locator('#installTip').count(),0);
+ // Generated puzzles can be answered and explain themselves, and a long one fits a small phone.
+ await ios.setViewportSize({width:360,height:740});
+ await ios.locator('#category').selectOption('Deduction');
+ await ios.locator('#difficulty').selectOption('expert');
+ await ios.locator('#count').fill('3');
+ await ios.locator('#start').click();
+ for(let i=0;i<3;i++){assert.ok(await ios.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await ios.locator('input[name=answer]').first().check();await ios.locator('#submit').click()}
+ await ios.waitForSelector('#result',{state:'visible'});
+ assert.equal(await ios.locator('#details li').count(),3);
+ assert.match(await ios.locator('#details li').first().textContent(),/From tallest to shortest|contradict each other/);
  assert.deepEqual(errors,[]);
  console.log('Tabs, phone layout, offline reload, scoring, persistent history, wellness, keyboard use and journal lock passed');
 }finally{await browser?.close();server.kill()}

@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PRIVACY = "privacy.html"
 ASSETS = (
     "index.html", "app.mjs", "mode.mjs", "engine.mjs", "question-bank.mjs",
-    "progress.mjs", "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs",
+    "progress.mjs", "visual.mjs", "reasoning.mjs", "dashboard.mjs", "dashboard-ui.mjs",
     "wellness.mjs", "wellness-ui.mjs", "lock-ui.mjs", "local-store.mjs", "backup.mjs", PRIVACY, REGISTRATION,
 )
 CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "

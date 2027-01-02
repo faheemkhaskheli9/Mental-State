@@ -16,7 +16,7 @@ from .middleware import policy
 from .models import SessionResult, Checkin, CustomQuestion
 
 ASSETS = frozenset(("index.html", "app.mjs", "engine.mjs", "question-bank.mjs", "progress.mjs",
-                    "visual.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs", "mode.mjs", "lock-ui.mjs", "local-store.mjs", "backup.mjs"))
+                    "visual.mjs", "reasoning.mjs", "dashboard.mjs", "dashboard-ui.mjs", "wellness.mjs", "wellness-ui.mjs", "sync.mjs", "mode.mjs", "lock-ui.mjs", "local-store.mjs", "backup.mjs"))
 
 STYLE = re.compile(r"<style>(.*?)</style>", re.S)
 
@@ -83,7 +83,7 @@ def encode(obj, fields):
         result["sleep"] = float(result["sleep"])
     return result
 
-SESSION_FIELDS = ("record_id", "date", "category", "difficulty", "answer_format", "total", "scored", "correct", "skipped", "seconds", "reaction")
+SESSION_FIELDS = ("record_id", "date", "category", "difficulty", "answer_format", "task_version", "total", "scored", "correct", "skipped", "seconds", "reaction")
 CHECKIN_FIELDS = ("date", "sleep", "mood", "stress", "fatigue")
 QUESTION_FIELDS = ("record_id", "prompt", "difficulty", "kind", "answer", "options", "aliases")
 

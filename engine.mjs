@@ -1,7 +1,10 @@
 import {visualCategories,visualTask} from './visual.mjs';
+import {patternTask,deductionTask} from './reasoning.mjs';
 import {extra,writtenAliases,explanations} from './question-bank.mjs';
 export const levels=['easy','medium','hard','expert'];
-export const categories=['Arithmetic','Logic','Pattern','Memory','Attention','AI','Programming','Medical',...visualCategories,'Personal'];
+export const categories=['Arithmetic','Logic','Pattern','Deduction','Memory','Attention','AI','Programming','Medical',...visualCategories,'Personal'];
+// Raise a category's number when its tasks change enough that older scores are no longer comparable. Records without one are version 1.
+export const taskVersion=category=>category==='Pattern'?2:1;
 const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,...(options?{options}:{}),kind:options?'choice':'text',...(Object.hasOwn(writtenAliases,prompt)?{aliases:[...writtenAliases[prompt]]}:{})});
 const facts={
 Logic:[['All cats are mammals. Is every cat a mammal?','Yes',['Yes','No']],['If A implies B and A is true, is B true?','Yes',['Yes','No','Unknown']],['If A implies B and B is true, must A be true?','No',['Yes','No']],['Exactly one of A and B is true. A is false. Is B true?','Yes',['Yes','No']]],
@@ -47,13 +50,14 @@ if(category==='Personal')return shuffle(custom.filter(x=>x.difficulty===difficul
 if(facts[category]){let [p,a,o]=facts[category][n-1];const bank=[q(category,difficulty,p,a,o),...extra[category][n-1].map(line=>{const [prompt,answer,...wrong]=line.split('|');return q(category,difficulty,prompt,answer,[answer,...wrong])})];return shuffle(bank.map(item=>({...item,bankId:bankId(item)})),rng).sort((a,b)=>(usage.get(b.bankId)??5)-(usage.get(a.bankId)??5)).slice(0,count)}
 if(category==='Reaction')return Array.from({length:count},()=>visualTask(category,difficulty,n,rng));
 if(visualCategories.includes(category))return sampleGenerated(count,()=>visualTask(category,difficulty,n,rng));
+const reasoning={Pattern:patternTask,Deduction:deductionTask}[category];
+if(reasoning)return sampleGenerated(count,()=>{const {prompt,answer,options,why}=reasoning(n,rng);return {...q(category,difficulty,prompt,answer,options),why}});
 return sampleGenerated(count,()=>{let a=1+Math.floor(rng()*10*n),b=2+Math.floor(rng()*5*n);
 if(category==='Arithmetic')return q(category,difficulty,n<3?a+' + '+b:a+' × '+b,String(n<3?a+b:a*b));
-if(category==='Pattern')return q(category,difficulty,[a,a+b,a+2*b,a+3*b].join(', ')+', ?',String(a+4*b));
 if(category==='Memory'){let code=Array.from({length:n+3},()=>Math.floor(rng()*10)).join('');return {...q(category,difficulty,'Enter the digits you memorized',code),stimulus:code}}
 if(category==='Attention'){let chars=Array.from({length:8+n*4},()=>rng()<.3?'A':'B').join(' ');return q(category,difficulty,'Count A: '+chars,String(chars.split(' ').filter(x=>x==='A').length))}
 })}
-export const convertibleCategories=['Logic','AI','Programming','Medical','Spatial','Personal'];
+export const convertibleCategories=['Logic','Deduction','AI','Programming','Medical','Spatial','Personal'];
 // Convert copies of MCQs only; preserve the source bank and all interactive tasks.
 export function convertChoices(items){return items.map(item=>{if(item.kind!=='choice')return item;const {options,...rest}=item;return {...rest,kind:'text'}})}
 const normalizeAnswer=value=>value.trim().toLowerCase();
@@ -85,7 +89,7 @@ export function reviewItem(question,outcome,submitted=''){
  if(question.kind==='text'&&question.aliases?.length)result.alternatives=[...question.aliases];
  if(question.category==='Personal')return result;
  if(question.category==='Arithmetic')result.explanation=question.prompt+' = '+question.answer;
- else if(question.category==='Pattern'){const values=question.prompt.split(',').map(Number);result.explanation='Add '+(values[1]-values[0])+' to each number to obtain the next number.'}
+ else if(question.why)result.explanation=question.why;
  else if(question.category==='Memory')result.explanation='The expected answer is the digit sequence originally displayed.';
  else if(question.category==='Attention')result.explanation='Count only the A symbols, ignoring B symbols.';
  else if(question.category==='Spatial'){result.prompt='Starting arrow: '+question.arrowLabel+'. '+question.prompt;result.explanation='Rotate from '+question.arrowLabel+' as instructed to reach '+question.answer+'.'}
