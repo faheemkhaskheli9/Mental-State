@@ -415,6 +415,8 @@ pre{white-space:pre-wrap}
   transform-origin:left center;
 }
 .mem-bar-fill.draining{animation:drain 3s linear forwards}
+/* No tip while a session runs or the journal is locked. */
+#tabs[hidden]~#installTip{display:none}
 #playFeedback{
   min-height:1.5em;
   text-align:center;

@@ -114,7 +114,7 @@ function stateOf({meta,entries}){
  return state;
 }
 
-export async function createLocalStore({factory=globalThis.indexedDB,storage=globalThis.localStorage,name=DATABASE,id=()=>crypto.randomUUID()}={}){
+export async function createLocalStore({factory=globalThis.indexedDB,storage=globalThis.localStorage,name=DATABASE,id=()=>crypto.randomUUID(),persist=()=>globalThis.navigator?.storage?.persist?.()}={}){
  if(!factory||!storage)throw Error('Local database is unavailable.');
  if(!globalThis.crypto?.subtle)throw Error('Encrypted storage is unavailable. Open this page over HTTPS.');
  const db=await openDatabase(factory,name);
@@ -155,6 +155,10 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
  }
  const matches=({meta})=>now=>now?.format===2&&now.revision===meta.revision&&now.keyId===meta.keyId;
  function readable(){if(!current)throw lockedError();return current}
+ // Ask the browser not to evict the journal once there is something to lose. Some browsers show a prompt,
+ // so this is at most once per page load, and a refusal never affects the save.
+ let asked=false;
+ async function keep(){if(asked)return;asked=true;try{await persist()}catch{}}
  async function change(plan){
   const before=readable(),{meta,key,entries}=before,{remove=()=>false,add=[]}=plan;
   const gone=entries.filter(remove),kept=entries.filter(entry=>!remove(entry));
@@ -169,6 +173,7 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
    stores.meta.put(next,KEY);
   });
   current={meta:next,key,entries:[...kept,...sealed.map(item=>item.entry)]};
+  if(add.length)keep();
   return stateOf(current);
  }
  async function setPassphrase(value){

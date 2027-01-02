@@ -135,3 +135,11 @@ test('blocked storage for the backup date does not break the journal',async()=>{
  f.storage.getItem=f.storage.setItem=f.storage.removeItem=()=>{throw Error('blocked')};
  s.markBackup('2026-12-07');assert.equal(s.lastBackup(),null);assert.equal((await s.erase()).history.length,0);s.close();
 });
+test('the first save asks the browser once to keep the journal, and a refusal does not affect it',async()=>{
+ for(const answer of [async()=>true,()=>undefined,()=>{throw Error('blocked')},()=>Promise.reject(Error('refused'))]){
+  let asked=0;const s=await createLocalStore({...fixture(),persist:()=>{asked++;return answer()}});
+  await s.load();await s.eraseCheckins();assert.equal(asked,0);
+  await s.saveCheckin({date:'2026-12-07',sleep:7});await s.saveSession({record_id:'s',correct:1});
+  assert.equal(asked,1);assert.equal((await s.load()).history.length,1);s.close();
+ }
+});
