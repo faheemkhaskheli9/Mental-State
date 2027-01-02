@@ -1,10 +1,10 @@
 import {visualCategories,visualTask} from './visual.mjs';
-import {patternTask,deductionTask} from './reasoning.mjs';
+import {arithmeticTask,patternTask,deductionTask} from './reasoning.mjs';
 import {extra,writtenAliases,explanations} from './question-bank.mjs';
 export const levels=['easy','medium','hard','expert'];
 export const categories=['Arithmetic','Logic','Pattern','Deduction','Memory','Attention','AI','Programming','Medical',...visualCategories,'Personal'];
 // Raise a category's number when its tasks change enough that older scores are no longer comparable. Records without one are version 1.
-export const taskVersion=category=>category==='Pattern'?2:1;
+export const taskVersion=category=>category==='Pattern'||category==='Arithmetic'?2:1;
 const q=(category,difficulty,prompt,answer,options)=>({category,difficulty,prompt,answer,...(options?{options}:{}),kind:options?'choice':'text',...(Object.hasOwn(writtenAliases,prompt)?{aliases:[...writtenAliases[prompt]]}:{})});
 const facts={
 Logic:[['All cats are mammals. Is every cat a mammal?','Yes',['Yes','No']],['If A implies B and A is true, is B true?','Yes',['Yes','No','Unknown']],['If A implies B and B is true, must A be true?','No',['Yes','No']],['Exactly one of A and B is true. A is false. Is B true?','Yes',['Yes','No']]],
@@ -50,10 +50,9 @@ if(category==='Personal')return shuffle(custom.filter(x=>x.difficulty===difficul
 if(facts[category]){let [p,a,o]=facts[category][n-1];const bank=[q(category,difficulty,p,a,o),...extra[category][n-1].map(line=>{const [prompt,answer,...wrong]=line.split('|');return q(category,difficulty,prompt,answer,[answer,...wrong])})];return shuffle(bank.map(item=>({...item,bankId:bankId(item)})),rng).sort((a,b)=>(usage.get(b.bankId)??5)-(usage.get(a.bankId)??5)).slice(0,count)}
 if(category==='Reaction')return Array.from({length:count},()=>visualTask(category,difficulty,n,rng));
 if(visualCategories.includes(category))return sampleGenerated(count,()=>visualTask(category,difficulty,n,rng));
-const reasoning={Pattern:patternTask,Deduction:deductionTask}[category];
+const reasoning={Arithmetic:arithmeticTask,Pattern:patternTask,Deduction:deductionTask}[category];
 if(reasoning)return sampleGenerated(count,()=>{const {prompt,answer,options,why}=reasoning(n,rng);return {...q(category,difficulty,prompt,answer,options),why}});
-return sampleGenerated(count,()=>{let a=1+Math.floor(rng()*10*n),b=2+Math.floor(rng()*5*n);
-if(category==='Arithmetic')return q(category,difficulty,n<3?a+' + '+b:a+' × '+b,String(n<3?a+b:a*b));
+return sampleGenerated(count,()=>{
 if(category==='Memory'){let code=Array.from({length:n+3},()=>Math.floor(rng()*10)).join('');return {...q(category,difficulty,'Enter the digits you memorized',code),stimulus:code}}
 if(category==='Attention'){let chars=Array.from({length:8+n*4},()=>rng()<.3?'A':'B').join(' ');return q(category,difficulty,'Count A: '+chars,String(chars.split(' ').filter(x=>x==='A').length))}
 })}

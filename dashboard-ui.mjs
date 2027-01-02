@@ -1,4 +1,5 @@
 import {filterHistory,metrics,dailyTrend,categorySummary} from './dashboard.mjs';
+import {practiceChange} from './progress.mjs';
 const $=id=>document.getElementById(id);
 const number=v=>Number.isFinite(v)?v.toFixed(1):'—';
 function tr(values){const row=document.createElement('tr');for(const value of values){const cell=document.createElement('td');cell.textContent=value;row.append(cell)}return row}
@@ -40,5 +41,9 @@ export function renderDashboard(history){
  const metric=$('trendMetric').value,points=dailyTrend(rows,metric);
  chart(points,metric);$('trendRows').replaceChildren(...points.map(p=>tr([p.date,number(p.value),p.n])));
  $('categoryRows').replaceChildren(...categorySummary(rows).map(c=>tr([c.category,c.sessions,number(c.accuracy?.avg)])));
+ // The period is left out on purpose: it would change which sessions count as the first.
+ const change=practiceChange(filterHistory(history,{category,difficulty,count,format})),shown=m=>Math.round(m.accuracy*100)+'% · '+number(m.secondsPerTask)+'\u00a0s';
+ $('changeTable').hidden=!change.length;$('changeEmpty').hidden=change.length>0;
+ $('changeRows').replaceChildren(...change.map(c=>tr([c.category+', '+c.difficulty+', '+c.count+' tasks'+(c.format==='written'?', written recall':''),c.sessions,shown(c.first),shown(c.latest)])));
  return rows;
 }
