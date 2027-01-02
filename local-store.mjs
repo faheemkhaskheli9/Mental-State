@@ -84,6 +84,8 @@ function transaction(db,mode,work){
   work({meta:tx.objectStore(META),records:tx.objectStore(RECORDS),keys:tx.objectStore(KEYS)},guarded,result);
  });
 }
+// Reading every record takes seconds in a large journal, so look at this one row first.
+const readMeta=db=>transaction(db,'readonly',({meta},guarded,result)=>{meta.get(KEY).onsuccess=event=>{result.meta=event.target.result}});
 const readAll=db=>transaction(db,'readonly',({meta,records,keys},guarded,result)=>{
  meta.get(KEY).onsuccess=guarded(event=>{
   const current=result.meta=event.target.result;
@@ -129,7 +131,7 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
  }
  async function initialize(){
   for(;;){
-   const {meta}=await readAll(db);
+   const {meta}=await readMeta(db);
    if(meta?.format===2)return;
    if(meta?.format!==undefined)throw Error('This journal was saved by a newer version. Update the app.');
    const source=meta??legacySnapshot(storage,id);
@@ -144,6 +146,12 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
   }
  }
  async function refresh(){
+  const {meta:now}=await readMeta(db);
+  if(now?.format===2){
+   const same=current?.meta.keyId===now.keyId;
+   if(same&&current.meta.revision===now.revision)return;
+   if(!same&&now.lock){current=null;throw lockedError()}
+  }
   const found=await readAll(db),{meta}=found;
   if(!meta)throw Error('Local journal missing.');
   if(meta.format!==2)throw Error('This journal was saved by a newer version. Update the app.');
@@ -193,7 +201,7 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
   return stateOf(current);
  }
  async function eraseLocked(){
-  const {meta}=await readAll(db);
+  const {meta}=await readMeta(db);
   if(current||!meta?.lock)throw Error('The journal is not locked.');
   const {key,keyId,lock}=await createKey(),next={format:2,revision:meta.revision+1,count:0,keyId,lock};
   await write(db,matches({meta}),stores=>writeWhole(stores,next,key,[]));
@@ -215,7 +223,7 @@ export async function createLocalStore({factory=globalThis.indexedDB,storage=glo
  const put=(kind,field)=>queued(row=>change({remove:e=>e.kind===kind&&e.row[field]===row[field],add:[{kind,row}]}));
  return {
   load:queued(async()=>{await refresh();return stateOf(current)}),
-  backupSnapshot:queued(async()=>{const {meta}=await readAll(db);if(!matches(readable())(meta))throw stale();return stateOf(current)}),
+  backupSnapshot:queued(async()=>{const {meta}=await readMeta(db);if(!matches(readable())(meta))throw stale();return stateOf(current)}),
   replaceJournal:queued(snapshot=>change({remove:()=>true,add:KINDS.flatMap(kind=>snapshot[kind].map(row=>({kind,row})))})),
   saveSession:put('history','record_id'),
   saveQuestion:put('custom','record_id'),

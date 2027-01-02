@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {IDBFactory} from 'fake-indexeddb';
+import {IDBFactory,IDBObjectStore} from 'fake-indexeddb';
 import {createLocalStore} from './local-store.mjs';
 function fixture(seed={}){
  const data=new Map(Object.entries(seed));let n=0;
@@ -72,6 +72,15 @@ test('a save writes only the affected record',async()=>{
  assert.equal(after.names.filter(name=>before.names.includes(name)).length,2);assert.equal(after.records.length,3);
  assert.deepEqual((await s.load()).history.map(r=>r.record_id),['b','c','a']);s.close();
  const reopened=await createLocalStore(f);assert.deepEqual((await reopened.load()).history.map(r=>r.record_id),['b','c','a']);reopened.close();
+});
+test('opening, reloading and backing up read all records only once',async t=>{
+ const f=fixture(),first=await createLocalStore(f);await first.saveSession({record_id:'a'});first.close();
+ const reads=t.mock.method(IDBObjectStore.prototype,'getAll').mock;
+ const s=await createLocalStore(f);assert.equal((await s.load()).history.length,1);await s.load();await s.backupSnapshot();
+ assert.equal(reads.callCount(),1);
+ await s.setPassphrase('correct horse battery');s.close();
+ const locked=await createLocalStore(f);assert.equal(locked.lockState(),'locked');assert.equal(reads.callCount(),1);
+ assert.equal((await locked.unlock('correct horse battery')).history.length,1);assert.equal(reads.callCount(),2);locked.close();
 });
 test('unencrypted journals are migrated in order and keep their revision',async()=>{
  const f=fixture();await seedV1(f,v1);
