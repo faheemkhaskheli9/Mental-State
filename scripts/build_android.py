@@ -29,6 +29,11 @@ def build(output):
     if storage not in html:
         raise ValueError("Expected browser storage notice")
     html = html.replace(storage, "Local entries are encrypted in the app's private storage with a key held by the Android Keystore.")
+    # Google Play wants the privacy policy inside the app too, and this WebView opens no other page.
+    policy = (ROOT / PRIVACY).read_text(encoding="utf-8")
+    start = policy.index('<section id="android">')
+    policy = policy[start:policy.index("</section>", start) + len("</section>")]
+    html = html.replace("</main>", policy.replace("<section ", '<section data-view="settings" hidden ', 1) + "</main>", 1)
     html = html.replace("<head>", '<head><meta http-equiv="Content-Security-Policy" content="' + CSP + '">', 1)
     (output / "index.html").write_text(html, encoding="utf-8")
     return output
