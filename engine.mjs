@@ -96,3 +96,4 @@ export function reviewItem(question,outcome,submitted=''){
  else if(Object.hasOwn(explanations,question.prompt))result.explanation=explanations[question.prompt];
  return result;
 }
+export const plural=(n,thing)=>n+' '+thing+(n===1?'':'s');

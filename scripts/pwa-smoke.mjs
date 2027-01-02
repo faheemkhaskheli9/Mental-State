@@ -191,9 +191,12 @@ try{
  await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('could not be opened'));
  assert.equal(await page.locator('#history li').count(),0);
  await page.locator('#backupPass').fill(pass);
- page.once('dialog',d=>d.accept());
+ let restoreQuestion='';
+ page.once('dialog',d=>{restoreQuestion=d.message();return d.accept()});
  await page.locator('#backupRestore').click();
  await page.waitForFunction(()=>document.querySelector('#backupStatus').textContent.includes('backup restored'));
+ assert.match(restoreQuestion,/with this backup\? \d+ sessions?, \d+ questions?, \d+ check-ins?\. Existing/);
+ assert.doesNotMatch(restoreQuestion,/\b1 (sessions|questions|check-ins)/);
  await page.reload();
  await page.waitForSelector('#setup',{state:'visible'});
  assert.match(await lastBackup(),/Last backup: today/);
