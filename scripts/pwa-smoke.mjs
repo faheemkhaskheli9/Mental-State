@@ -281,7 +281,7 @@ try{
   const row={record_id:'old',version:2,date:'2026-12-09',category:'Medical',difficulty:'easy',total:5,scored:5,correct:4,skipped:0,seconds:30};
   const state=JSON.stringify({ok:true,state:{revision:1,history:[row],custom:[],checkins:[],ids:{history:[1],custom:[],checkins:[]}}});
   const none=()=>'';
-  globalThis.JournalNative={load:()=>state,replace:none,change:none,lastBackup:none,markBackup:none,saveBackup:none,openBackup:none,takeBackup:none};
+  globalThis.JournalNative={load:()=>state,replace:none,change:none,lastBackup:none,markBackup:none,saveBackup:none,openBackup:none,takeBackup:none,practice:open=>{globalThis.practising=open}};
  });
  const app=await android.newPage();app.on('pageerror',e=>errors.push(e.message));
  await app.goto(url.replace('/offline/','/android/'));
@@ -295,6 +295,7 @@ try{
  // Folding and unfolding a phone keeps the session, the typed answer and the focus, and nothing is wider than the screen.
  await app.locator('#category').selectOption('Arithmetic');
  await app.locator('#start').click();
+ assert.equal(await app.evaluate(()=>globalThis.practising),true,'Android is told that a question is open');
  await app.locator('#answer').fill('12');
  for(const [width,height] of [[420,672],[702,702],[896,672],[448,300],[420,672]]){
   await app.setViewportSize({width,height});
@@ -303,6 +304,8 @@ try{
   assert.equal(await app.evaluate(()=>document.activeElement.id),'answer');
   assert.match(await app.locator('#progress').textContent(),/Question 1 of/);
  }
+ await app.locator('#cancel').click();
+ assert.equal(await app.evaluate(()=>globalThis.practising),false,'Android is told that the session ended');
  assert.deepEqual(errors,[]);
  console.log('Tabs, phone layout, offline reload, scoring, persistent history, wellness, keyboard use and journal lock passed');
 }finally{await browser?.close();server.kill()}

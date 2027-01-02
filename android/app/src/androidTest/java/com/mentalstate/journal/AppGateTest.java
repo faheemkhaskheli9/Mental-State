@@ -16,6 +16,7 @@ public class AppGateTest {
         @Override public String take() { return "opened"; }
         @Override public String lastDay() { return "2026-12-07"; }
         @Override public void markDay(String day) { calls++; }
+        @Override public void practice(boolean open) { calls++; }
     }
     @Test public void oldCapabilitiesCannotUnlockAfterRelock() {
         AppGate gate = new AppGate();
@@ -53,6 +54,7 @@ public class AppGateTest {
             assertEquals("", bridge.takeBackup());
             assertEquals("", bridge.lastBackup());
             bridge.markBackup("2026-12-07");
+            bridge.practice(true);
             assertEquals(1, backups.calls);
             assertEquals(0, db.load().getLong("revision"));
         } finally { db.close(); context.deleteDatabase("mental-state.db"); }

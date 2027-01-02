@@ -92,7 +92,7 @@ They show the page only, without the phone's status bar or the app's own **Lock 
 | From | Rule | This app |
 |---|---|---|
 | 15 February 2027 | [Memory limits](https://support.google.com/googleplay/android-developer/answer/18852573), from 2 GB on a 4 GB phone while the app is open | Google measures this on users' phones. Check **Android vitals** after release. |
-| April 2027 | New apps and updates must [work on foldable phones](https://developer.android.com/docs/quality-guidelines/adaptive-app-quality/tier-3) | `FoldTest` and the browser test cover the screen shapes. Opening split screen from the recent apps list locks the journal, which ends an unfinished session. |
+| April 2027 | New apps and updates must [work on foldable phones](https://developer.android.com/docs/quality-guidelines/adaptive-app-quality/tier-3) | `FoldTest` and the browser test cover the screen shapes. Folding during a question keeps the session, because the app keeps the screen on until two minutes pass without a touch. After that, or with Android's **Continue using apps on fold** set to **Never**, folding locks the journal. Opening split screen can hide the app for a moment, which also locks it. Locking ends an unfinished session. |
 | April 2027 | The store page needs [3 foldable and 2 phone screenshots](https://developer.android.com/google/play/requirements/screenshots-android-cli) | See section 5 |
 | August 2027 | [Target Android 17 (API 37)](https://developer.android.com/blog/posts/google-play-adaptive-quality-standards) | Still to do; the app targets Android 16 |
 

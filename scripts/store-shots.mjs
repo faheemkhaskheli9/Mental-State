@@ -27,7 +27,7 @@ async function shot(name,width,height,scale,prepare){
  await context.addInitScript(({today,...rows})=>{
   const ids=Object.fromEntries(Object.entries(rows).map(([kind,list])=>[kind,list.map((_,i)=>i+1)]));
   const state=JSON.stringify({ok:true,state:{revision:1,...rows,ids}}),none=()=>'';
-  globalThis.JournalNative={load:()=>state,replace:none,change:none,lastBackup:()=>today,markBackup:none,saveBackup:none,openBackup:none,takeBackup:none};
+  globalThis.JournalNative={load:()=>state,replace:none,change:none,lastBackup:()=>today,markBackup:none,saveBackup:none,openBackup:none,takeBackup:none,practice:none};
  },journal());
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(home+'index.html');
