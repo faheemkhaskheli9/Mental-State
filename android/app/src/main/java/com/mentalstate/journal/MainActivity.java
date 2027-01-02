@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.os.Bundle;
@@ -93,7 +94,10 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
             if (!authenticating) startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
         });
         panel.addView(settings);
-        showContent(panel, pad);
+        // In a small split-screen window or with large text, the buttons may not fit.
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(panel);
+        showContent(scroll, pad);
     }
 
     private void authenticate() {
