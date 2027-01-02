@@ -13,6 +13,7 @@ import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -97,7 +98,10 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
         // In a small split-screen window or with large text, the buttons may not fit.
         ScrollView scroll = new ScrollView(this);
         scroll.addView(panel);
-        showContent(scroll, pad);
+        // Scrolling to a focused button ignores the ScrollView's own padding, so the padding goes around it.
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(scroll);
+        showContent(frame, pad);
     }
 
     private void authenticate() {
