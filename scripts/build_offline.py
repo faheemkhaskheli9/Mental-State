@@ -16,6 +16,14 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; "
        "form-action 'none'; base-uri 'none'; object-src 'none'; "
        "worker-src 'self'; manifest-src 'self'")
 
+# Shown by pwa-register.mjs on iPhone and iPad browsers only.
+INSTALL_TIP = ('<section id="installTip" data-view="practice" hidden><h2>Keep your journal safe</h2>'
+               '<p>Browsers on iPhone and iPad can delete this journal if you use the browser for 7 days without opening this app. '
+               'The Home Screen version avoids that: tap Share, then Add to Home Screen.</p>'
+               '<p><strong>It starts with an empty journal.</strong> If you already have records here, save an encrypted backup '
+               'under Settings first, then restore it in the Home Screen app.</p>'
+               '<button id="installTipClose" type="button" class="secondary">Got it</button></section>')
+
 def secure(html):
     return html.replace("<head>", '<head><meta http-equiv="Content-Security-Policy" content="' + CSP + '">', 1)
 
@@ -37,7 +45,10 @@ def build(output):
     html = html[:start] + '<p id="accountLinks" hidden></p>' + html[end:]
     html = secure(html)
     html = html.replace("</head>", '<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><meta name="theme-color" content="#164e63"></head>')
-    html = html.replace("</main>", '<section data-view="settings" hidden><h2>Offline installation</h2><p id="pwaStatus" role="status">Preparing offline files…</p><button id="installApp" hidden>Install app</button><p><a href="./privacy.html">Privacy: what is saved and where</a></p></section></main>')
+    if '<div id="journalContent"' not in html:
+        raise ValueError("Expected the journal content")
+    html = html.replace('<div id="journalContent"', INSTALL_TIP + '<div id="journalContent"', 1)
+    html = html.replace("</main>", '<section data-view="settings" hidden><h2>Offline installation</h2><p id="pwaStatus" role="status">Preparing offline files…</p><p id="storageStatus"></p><button id="installApp" hidden>Install app</button><p><a href="./privacy.html">Privacy: what is saved and where</a></p></section></main>')
     html = html.replace("</body>", '<script type="module" src="./pwa-register.mjs"></script></body>')
     (output / "index.html").write_text(html, encoding="utf-8")
     (output / PRIVACY).write_text(secure((ROOT / PRIVACY).read_text(encoding="utf-8")), encoding="utf-8")

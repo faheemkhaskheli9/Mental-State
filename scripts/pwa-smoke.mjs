@@ -221,6 +221,32 @@ try{
  await page.locator('#unlockErase').click();
  await page.waitForSelector('#setup',{state:'visible'});
  assert.equal((await stored()).records.length,0);
+ // The install tip is for iPhone and iPad browsers only, stays out of sessions and stays closed once dismissed.
+ assert.equal(await page.locator('#installTip').count(),0);
+ const phone=await browser.newContext({hasTouch:true,viewport:{width:390,height:740}});
+ phone.setDefaultTimeout(15000);
+ await phone.addInitScript(()=>{let kept=false;Object.defineProperty(navigator,'standalone',{value:false});navigator.storage.persist=async()=>kept=true;navigator.storage.persisted=async()=>kept});
+ const ios=await phone.newPage();ios.on('pageerror',e=>errors.push(e.message));
+ await ios.goto(url);
+ await ios.waitForSelector('#installTip',{state:'visible'});
+ const iosTab=name=>ios.locator('#tabs button',{hasText:name}).click();
+ await iosTab('Settings');
+ assert.equal(await ios.locator('#installTip').isVisible(),false);
+ await ios.waitForFunction(()=>document.querySelector('#storageStatus').textContent.startsWith('Not protected yet'));
+ await iosTab('Practice');
+ await ios.locator('#count').fill('1');
+ await ios.locator('#start').click();
+ assert.equal(await ios.locator('#installTip').isVisible(),false);
+ await ios.locator('#skip').click();
+ await ios.waitForSelector('#result',{state:'visible'});
+ // Saving the session asked the browser to keep the journal.
+ await iosTab('Settings');
+ await ios.waitForFunction(()=>document.querySelector('#storageStatus').textContent.startsWith('Protected'));
+ await iosTab('Practice');
+ await ios.locator('#installTipClose').click();
+ await ios.reload();
+ await ios.waitForSelector('#setup',{state:'visible'});
+ assert.equal(await ios.locator('#installTip').count(),0);
  assert.deepEqual(errors,[]);
  console.log('Tabs, phone layout, offline reload, scoring, persistent history, wellness, keyboard use and journal lock passed');
 }finally{await browser?.close();server.kill()}
