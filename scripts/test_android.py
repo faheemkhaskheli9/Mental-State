@@ -17,6 +17,8 @@ class AndroidBuildTests(unittest.TestCase):
             self.assertNotIn("encrypted in this browser",html)
             self.assertIn("connect-src 'none'",html)
             self.assertNotIn("/accounts/login/",html)
+            self.assertIn('<section data-view="settings" hidden id="android">\n<h2>Privacy policy: Android app</h2>',html)
+            self.assertTrue(html.rstrip().endswith("</html>"))
             for name in ("sync.mjs","sw.js","pwa-register.mjs","manifest.webmanifest","privacy.html"):
                 self.assertFalse((out/name).exists())
 

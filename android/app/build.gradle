@@ -1,16 +1,29 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'com.mentalstate.journal'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.mentalstate.journal'
         minSdk 26
-        targetSdk 35
-        versionCode 5
-        versionName '0.4.1'
+        targetSdk 36
+        versionCode 6
+        versionName '0.5.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/journalAssets')
+    // The upload key never lives in this repository. Without these variables the release is built unsigned.
+    def uploadKey = System.getenv('ANDROID_KEYSTORE')
+    if (uploadKey) {
+        signingConfigs {
+            upload {
+                storeFile file(uploadKey)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+        buildTypes.release.signingConfig = signingConfigs.upload
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -20,10 +33,11 @@ def assetDir = layout.buildDirectory.dir('generated/journalAssets')
 tasks.register('generateJournalAssets', Exec) {
     def repo = rootProject.projectDir.parentFile
     workingDir repo
-    inputs.files(fileTree(repo) { include '*.mjs', 'index.html', 'scripts/*.py', 'android/native-store.mjs' })
+    inputs.files(fileTree(repo) { include '*.mjs', 'index.html', 'privacy.html', 'scripts/*.py', 'android/native-store.mjs' })
     outputs.dir(assetDir)
     doFirst { delete(assetDir.get().asFile) }
-    commandLine 'python3', 'scripts/build_android.py', '--output', assetDir.get().asFile.absolutePath
+    // On Windows python3 is usually only a shortcut to the Microsoft Store.
+    commandLine System.getProperty('os.name').startsWith('Windows') ? 'python' : 'python3', 'scripts/build_android.py', '--output', assetDir.get().asFile.absolutePath
 }
 tasks.named('preBuild').configure { dependsOn 'generateJournalAssets' }
 dependencies {

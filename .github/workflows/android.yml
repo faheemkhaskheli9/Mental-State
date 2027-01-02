@@ -19,17 +19,31 @@ jobs:
           python-version: '3.12'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
       - run: python scripts/test_android.py
-      - run: gradle -p android :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+      - name: Make a throwaway key to prove that release signing works
+        run: |
+          KEY="$RUNNER_TEMP/throwaway.jks"
+          keytool -genkeypair -keystore "$KEY" -storepass throwaway -alias upload -keyalg RSA -keysize 2048 -validity 1 -dname CN=throwaway
+          echo "ANDROID_KEYSTORE=$KEY" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=throwaway" >> "$GITHUB_ENV"
+      - run: gradle -p android :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease :app:bundleRelease
       - run: |
-          APK=android/app/build/outputs/apk/debug/app-debug.apk
-          test -f "$APK"
-          if "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" | grep -q android.permission.INTERNET; then exit 1; fi
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          RELEASE=android/app/build/outputs/apk/release/app-release.apk
+          for APK in android/app/build/outputs/apk/debug/app-debug.apk "$RELEASE"; do
+            PERMISSIONS=$("$TOOLS/aapt" dump permissions "$APK")
+            if grep -q android.permission.INTERNET <<< "$PERMISSIONS"; then exit 1; fi
+          done
+          "$TOOLS/apksigner" verify --print-certs "$RELEASE"
+          "$TOOLS/aapt" dump badging "$RELEASE" > badging.txt
+          grep "targetSdkVersion:'36'" badging.txt
+          if grep -q application-debuggable badging.txt; then exit 1; fi
+          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab | grep "jar verified"
       - uses: actions/upload-artifact@v4
         with:
           name: mental-state-debug-apk
@@ -50,11 +64,11 @@ jobs:
           python-version: '3.12'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
       - name: Enable KVM access
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -65,7 +79,7 @@ jobs:
       - name: Run instrumentation on disposable Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 36
           arch: x86_64
           target: google_apis
           disable-animations: true

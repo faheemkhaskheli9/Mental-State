@@ -62,7 +62,7 @@ try{
  await tab('Settings');
  await page.locator('a[href="./privacy.html"]').click();
  await page.waitForURL(url+'privacy.html');
- assert.equal(await page.locator('h1').textContent(),'Privacy');
+ assert.equal(await page.locator('h1').textContent(),'Privacy policy');
  await page.setViewportSize({width:360,height:740});
  await fits('Privacy');
  await page.setViewportSize(desktop);
