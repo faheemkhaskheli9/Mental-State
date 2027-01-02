@@ -41,6 +41,8 @@ Mark each box when it passes. If something fails, stop that part, and write down
 ## C. Everyday use
 
 - [ ] Start a session and turn the phone sideways. The same question is still there.
+- [ ] Foldable phone only: start a session, type an answer, then fold and unfold the phone. The same question and answer are still there.
+- [ ] Start a session and leave the phone alone. The screen turns off by itself, at the latest about two minutes after your phone's usual time.
 - [ ] Finish a session, then force the app to stop: Android **Settings → Apps → Mental State → Force stop**. Open it again: it asks to unlock, and the session is in the history.
 - [ ] Turn on airplane mode and restart the phone. The app still opens, and a session can be saved.
 - [ ] Nothing is hidden behind the status bar, the navigation bar or the keyboard.

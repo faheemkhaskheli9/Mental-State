@@ -65,7 +65,36 @@ Every upload needs a higher `versionCode` in `android/app/build.gradle`.
 >
 > Mental State is not a medical device. It does not diagnose, treat, cure or prevent any condition. Scores show practice on these exercises only, not health or intelligence. For health concerns, talk to a qualified professional.
 
-**Pictures:** run `python scripts/build_offline.py` and use `dist/offline/icon-512.png` as the store icon. The Android app blocks screenshots to protect the journal, so take them from the web version at phone size, with made-up entries.
+**Icon:** run `python scripts/build_offline.py` and use `dist/offline/icon-512.png`.
+
+**Screenshots:** the Android app blocks screenshots to protect the journal. This draws them from the same page that is inside the app, with made-up entries:
+
+```
+npm install --no-save --package-lock=false playwright@1.56.1
+npx playwright install chromium
+python scripts/build_android.py --output dist/android
+node scripts/store-shots.mjs
+```
+
+Upload the files from `dist/store` in these Play Console sections:
+
+| File | Size | Section |
+|---|---|---|
+| `phone_1_practice.png`, `phone_2_question.png` | 1080 × 2400 | Phone |
+| `foldable_1_1_progress.png` | 2106 × 2106 | Foldable |
+| `foldable_4_3_practice.png` | 2688 × 2016 | Foldable |
+| `foldable_10_16_checkin.png` | 1260 × 2016 | Foldable |
+
+They show the page only, without the phone's status bar or the app's own **Lock journal** button. The Play Console also asks for a wide “feature graphic”, which is not made yet.
+
+## 6. Google's next deadlines
+
+| From | Rule | This app |
+|---|---|---|
+| 15 February 2027 | [Memory limits](https://support.google.com/googleplay/android-developer/answer/18852573), from 2 GB on a 4 GB phone while the app is open | Google measures this on users' phones. Check **Android vitals** after release. |
+| April 2027 | New apps and updates must [work on foldable phones](https://developer.android.com/docs/quality-guidelines/adaptive-app-quality/tier-3) | `FoldTest` and the browser test cover the screen shapes. Folding during a question keeps the session, because the app keeps the screen on until two minutes pass without a touch. After that, or with Android's **Continue using apps on fold** set to **Never**, folding locks the journal. Opening split screen can hide the app for a moment, which also locks it. Locking ends an unfinished session. |
+| April 2027 | The store page needs [3 foldable and 2 phone screenshots](https://developer.android.com/google/play/requirements/screenshots-android-cli) | See section 5 |
+| August 2027 | [Target Android 17 (API 37)](https://developer.android.com/blog/posts/google-play-adaptive-quality-standards) | Still to do; the app targets Android 16 |
 
 ## Sources
 

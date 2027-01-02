@@ -3,13 +3,15 @@ import android.webkit.JavascriptInterface;
 import org.json.JSONObject;
 
 final class JournalBridge {
-    /** Backup actions that need the activity. They return at once and report on the lock screen. */
+    /** Actions that need the activity. They return at once; backups report on the lock screen. */
     interface Backups {
         void save(String text, String day);
         void open();
         String take();
         String lastDay();
         void markDay(String day);
+        /** Whether a practice question is open. */
+        void practice(boolean open);
     }
     private final JournalDatabase db;
     private final AppGate gate;
@@ -74,5 +76,9 @@ final class JournalBridge {
 
     @JavascriptInterface public void markBackup(String day) {
         synchronized (gate) { if (gate.permits(token) && day != null) backups.markDay(day); }
+    }
+
+    @JavascriptInterface public void practice(boolean open) {
+        synchronized (gate) { if (gate.permits(token)) backups.practice(open); }
     }
 }

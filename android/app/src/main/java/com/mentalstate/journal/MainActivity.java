@@ -13,7 +13,9 @@ import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.os.Bundle;
@@ -32,13 +34,16 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
     private WebView web;
     private JournalDatabase db;
     private final AppGate gate = new AppGate();
-    private boolean unlocked, authenticating, resumed, pendingSuccess;
+    private boolean unlocked, authenticating, resumed, pendingSuccess, practising;
     private long attempt;
     private CancellationSignal cancellation;
     private TextView lockStatus;
     private static final int DEVICE_CREDENTIAL = 42, SAVE_BACKUP = 43, OPEN_BACKUP = 44;
     // Encrypted backup text only: waiting to be written, and read but not yet taken by the page.
     private String saving, savingDay, opened = "";
+
+    private static final long SCREEN_ON_MS = 120_000;
+    private final Runnable restScreen = () -> { if (web != null) web.setKeepScreenOn(false); };
 
     private static boolean trusted(Uri uri) {
         return "https".equals(uri.getScheme()) && HOST.equals(uri.getHost())
@@ -93,7 +98,13 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
             if (!authenticating) startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
         });
         panel.addView(settings);
-        showContent(panel, pad);
+        // In a small split-screen window or with large text, the buttons may not fit.
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(panel);
+        // Scrolling to a focused button ignores the ScrollView's own padding, so the padding goes around it.
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(scroll);
+        showContent(frame, pad);
     }
 
     private void authenticate() {
@@ -245,6 +256,29 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
         web.loadUrl(START);
     }
 
+    @Override public void practice(boolean open) {
+        runOnUiThread(() -> {
+            practising = open && web != null;
+            keepScreenOn();
+        });
+    }
+
+    @Override public void onUserInteraction() {
+        super.onUserInteraction();
+        if (practising) keepScreenOn();
+    }
+
+    /**
+     * By default, folding a phone shows Android's lock screen, which would lock the journal and end the session,
+     * unless the app keeps the screen on. Do that while a question is open, until nothing is touched for a while.
+     */
+    private void keepScreenOn() {
+        if (web == null) return;
+        web.removeCallbacks(restScreen);
+        web.setKeepScreenOn(practising);
+        if (practising) web.postDelayed(restScreen, SCREEN_ON_MS);
+    }
+
     // JournalBridge.Backups: called on a WebView thread while the gate is held.
     @Override public void save(String text, String day) {
         runOnUiThread(() -> {
@@ -327,7 +361,9 @@ public final class MainActivity extends Activity implements JournalBridge.Backup
     }
 
     private void disposeWeb() {
+        practising = false;
         if (web != null) {
+            web.removeCallbacks(restScreen);
             web.removeJavascriptInterface("JournalNative");
             web.stopLoading();
             if (web.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup)web.getParent()).removeView(web);

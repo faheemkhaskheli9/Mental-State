@@ -12,6 +12,8 @@ const $=id=>document.getElementById(id);
 const accountEnabled=document.documentElement.dataset.accountEnabled==='true';
 const cloud=resolveMode(location.search,accountEnabled)==='account';
 const native=typeof globalThis.JournalNative!=='undefined';
+// Android keeps the screen on while a question is open, so that folding the phone does not end the session.
+const practising=open=>{if(native)globalThis.JournalNative.practice(open)};
 $('accountLinks').hidden=!accountEnabled;
 $('backupPanel').hidden=cloud;
 let store=cloud?(await import('./sync.mjs')).createAccountStore():null;
@@ -149,7 +151,7 @@ function renderResultHero(s,record,bestCombo,saved){
 }
 
 function show(){
- clearTimeout(timer);clearInterval(clockTimer);
+ clearTimeout(timer);clearInterval(clockTimer);practising(true);
  let q=session.items[session.i];
  $('progress').textContent='Question '+(session.i+1)+' of '+session.items.length;
  if($('playProgressBar'))$('playProgressBar').style.width=Math.round((session.i/session.items.length)*100)+'%';
@@ -211,8 +213,10 @@ $('backupRestore').onclick=async()=>{if(cloud||!ready||busy)return;if(session){$
  if(ok&&restored){clearBackup();$('backupStatus').textContent='Encrypted backup restored. Local journal replaced.'}else if(ok)$('backupStatus').textContent='Restore cancelled. No data changed.';else $('backupStatus').textContent=$('notice').textContent};
 function clearReview(){$('result').hidden=true;if($('resultHero')){$('resultHero').hidden=true;$('resultHero').replaceChildren()}$('details').replaceChildren();$('summary').textContent='';$('baseline').textContent=''}
 $('dismissReview').onclick=()=>{clearReview();$('start').focus()};
-function end(){clearTimeout(timer);clearInterval(clockTimer);session=null;$('answers').replaceChildren();$('stimulus').replaceChildren();$('play').hidden=true;$('setup').hidden=false;if($('playerHud'))$('playerHud').hidden=false;$('tabs').hidden=!ready}
+function end(){clearTimeout(timer);clearInterval(clockTimer);practising(false);session=null;$('answers').replaceChildren();$('stimulus').replaceChildren();$('play').hidden=true;$('setup').hidden=false;if($('playerHud'))$('playerHud').hidden=false;$('tabs').hidden=!ready}
 $('submit').onclick=()=>advance(false);$('skip').onclick=()=>advance(true);$('cancel').onclick=()=>{end();$('notice').textContent='';$('start').focus()};
+// Android does not see typing on its own keyboard as a touch in the app.
+$('play').addEventListener('input',()=>practising(true));
 // Enter submits, except where it already means something else. A held key must not answer the next question.
 $('play').addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.target.matches('textarea'))return;if(e.repeat){e.preventDefault();return}if(e.target.matches('button')||$('submit').disabled)return;e.preventDefault();advance(false)});
 $('erase').onclick=async()=>{if(confirm('Delete all custom questions, session history and wellness check-ins in this mode?')){end();if(!await serverAction(()=>store.erase()))return;clearBackup();custom=[];history=[];clearWellness();render();clearReview()}};setupDashboard(categories,render);
