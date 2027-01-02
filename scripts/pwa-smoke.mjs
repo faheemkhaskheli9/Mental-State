@@ -2,6 +2,8 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+const axe=await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'),'utf8');
 const server=spawn('python',['scripts/serve_offline.py','8765','--directory','dist'],{stdio:'ignore'});
 let browser;
 // Served from a subfolder, as on GitHub Pages.
@@ -21,6 +23,12 @@ try{
  const tab=name=>page.locator('#tabs button',{hasText:name}).click();
  const parts={Practice:'#setup','Check-in':'#wellness',Progress:'#dashboard',Questions:'#custom',Settings:'#backupPanel'};
  const fits=async name=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.table-wrap,#tabs')].every(e=>e.scrollWidth<=e.clientWidth)),name+' is too wide');
+ // Automatic checks find only some accessibility problems, and cannot judge contrast on gradients.
+ const accessible=async name=>{
+  if(!await page.evaluate(()=>'axe' in window))await page.evaluate(axe);
+  const found=await page.evaluate(async()=>(await globalThis.axe.run()).violations.map(v=>v.id+': '+v.nodes.map(n=>n.target.join(' ')).join(', ')));
+  assert.deepEqual(found,[],name+' has accessibility problems');
+ };
  const desktop=page.viewportSize();
  await page.setViewportSize({width:360,height:740});
  for(const name in parts){
@@ -29,6 +37,7 @@ try{
   for(const [other,id] of Object.entries(parts))assert.equal(await page.locator(id).isVisible(),other===name,name+' '+id);
   assert.equal(await page.locator('#pwaStatus').isVisible(),name==='Settings');
   await fits(name);
+  await accessible(name);
  }
  await page.setViewportSize(desktop);
  await tab('Practice');
@@ -41,6 +50,7 @@ try{
  // Keyboard only: the answer has focus, Enter submits and focus moves to the summary.
  const focused=()=>page.evaluate(()=>document.activeElement.id||document.activeElement.name);
  assert.equal(await focused(),'answer');
+ await accessible('Question');
  await page.keyboard.type(String(numbers[0]+numbers[1]));
  await page.keyboard.press('Enter');
  await page.waitForSelector('#result',{state:'visible'});
@@ -49,7 +59,9 @@ try{
  assert.match(await page.locator('#summary').textContent(),/1 \/ 1 correct/);
  assert.match(await page.locator('#details').textContent(),/Expected answer:/);
  assert.match(await page.locator('#details').textContent(),/Your answer:/);
+ await accessible('Results');
  await page.locator('#dismissReview').click();
+ assert.equal(await focused(),'start');
  assert.equal(await page.locator('#details li').count(),0);
  const cachesBefore=await page.evaluate(async()=>{const keys=await caches.keys();return (await Promise.all(keys.map(async k=>(await (await caches.open(k)).keys()).map(r=>r.url)))).flat()});
  assert.ok(cachesBefore.some(u=>u.endsWith('/index.html')));
@@ -65,6 +77,7 @@ try{
  assert.equal(await page.locator('h1').textContent(),'Privacy policy');
  await page.setViewportSize({width:360,height:740});
  await fits('Privacy');
+ await accessible('Privacy');
  await page.setViewportSize(desktop);
  await page.locator('a[href="./"]').click();
  await page.waitForSelector('#setup',{state:'visible'});
@@ -100,8 +113,9 @@ try{
  await tab('Check-in');
  await page.locator('#wellnessDate').fill(new Date().toISOString().slice(0,10));
  await page.locator('#sleep').fill('7');
- await page.locator('#wellnessForm button[type="submit"], #wellnessForm button:not([type])').first().click();
+ await page.keyboard.press('Enter');
  await page.waitForFunction(()=>document.querySelector('#wellnessStatus').textContent.includes('saved'));
+ assert.equal(await focused(),'sleep');
  // On a phone every value and both buttons of a daily entry are on screen.
  await page.setViewportSize({width:360,height:740});
  await fits('Daily entries');
