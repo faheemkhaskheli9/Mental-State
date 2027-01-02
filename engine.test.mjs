@@ -1,5 +1,5 @@
 import {explanations} from './question-bank.mjs';
-import test from 'node:test';import assert from 'node:assert/strict';import {questions,grade,summarize,categories,levels,convertChoices,convertibleCategories,fixedBankSize,validateAliases,validChoices,reviewItem,recentBankUsage} from './engine.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {questions,grade,summarize,categories,levels,convertChoices,convertibleCategories,fixedBankSize,validateAliases,validChoices,reviewItem,recentBankUsage,plural} from './engine.mjs';
 test('all built-in category levels produce valid tasks',()=>{for(let c of categories.filter(c=>c!=='Personal'))for(let d of levels){let rows=questions(c,d,5);assert.ok(rows.length);for(let q of rows)if(q.kind!=='reaction')assert.equal(grade(q,q.answer),true)}});
 test('reflection is unscored',()=>assert.equal(grade({kind:'reflection'},'anything'),null));
 test('invalid count rejected',()=>assert.throws(()=>questions('AI','easy',0)));
@@ -76,3 +76,4 @@ test('equivalent Unicode spellings of an answer are graded the same',()=>{
 test('a session left open for days keeps a duration the account server accepts',()=>{
  assert.equal(summarize([{correct:true,seconds:200000},{correct:true,seconds:5}]).seconds,86400);
 });
+test('counts of one are singular',()=>assert.deepEqual([0,1,2].map(n=>plural(n,'check-in')),['0 check-ins','1 check-in','2 check-ins']));
