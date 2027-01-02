@@ -67,7 +67,7 @@ Every upload needs a higher `versionCode` in `android/app/build.gradle`.
 
 **Icon:** run `python scripts/build_offline.py` and use `dist/offline/icon-512.png`.
 
-**Screenshots:** the Android app blocks screenshots to protect the journal. This draws them from the same page that is inside the app, with made-up entries:
+**Screenshots and feature graphic:** the Android app blocks screenshots to protect the journal. This draws them from the same page that is inside the app, with made-up entries, and makes the wide feature graphic:
 
 ```
 npm install --no-save --package-lock=false playwright@1.56.1
@@ -80,12 +80,13 @@ Upload the files from `dist/store` in these Play Console sections:
 
 | File | Size | Section |
 |---|---|---|
+| `feature_graphic.png` | 1024 × 500 | Feature graphic |
 | `phone_1_practice.png`, `phone_2_question.png` | 1080 × 2400 | Phone |
 | `foldable_1_1_progress.png` | 2106 × 2106 | Foldable |
 | `foldable_4_3_practice.png` | 2688 × 2016 | Foldable |
 | `foldable_10_16_checkin.png` | 1260 × 2016 | Foldable |
 
-They show the page only, without the phone's status bar or the app's own **Lock journal** button. The Play Console also asks for a wide “feature graphic”, which is not made yet.
+The screenshots show the page only, without the phone's status bar or the app's own **Lock journal** button. Alt text for the feature graphic: “A row of shapes, circle, triangle, square, circle, triangle, then a question mark, under the words What comes next?”
 
 ## 6. Google's next deadlines
 
