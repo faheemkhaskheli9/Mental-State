@@ -1,4 +1,5 @@
-// Draws the Google Play store pictures from the Android page, with made-up entries, in the sizes the Play Console asks for.
+// Draws the Google Play store pictures in the sizes the Play Console asks for: screenshots of the Android page with
+// made-up entries, and the wide feature graphic.
 // Usage: python scripts/build_android.py --output dist/android && node scripts/store-shots.mjs
 // Set BROWSER to a Chrome or Chromium program if Playwright's own browser is not installed.
 import {chromium} from 'playwright';
@@ -50,7 +51,33 @@ async function question(page,category,difficulty){
  await page.locator('#start').click();
  await page.waitForSelector('#play',{state:'visible'});
 }
+// Google crops the edges in places, so everything that matters stays near the centre.
+// The line stays level on purpose: a rising one would promise results.
+async function featureGraphic(){
+ const shapes={circle:'<circle cx="50" cy="50" r="27"/>',triangle:'<path d="M50 21 80 76H20Z"/>',square:'<rect x="25" y="25" width="50" height="50" rx="7"/>'};
+ const colours={circle:'#fbbf24',triangle:'#34d399',square:'#fb7185'};
+ const tile=(x,name)=>`<g transform="translate(${x} 0)"><rect width="100" height="100" rx="22" fill="#0b3b52" stroke="#67e8f9" stroke-opacity=".45" stroke-width="2"/><g fill="${colours[name]}">${shapes[name]}</g></g>`;
+ const tiles=['circle','triangle','square','circle','triangle'].map((name,i)=>tile(i*118,name)).join('');
+ const page=await browser.newPage({viewport:{width:1024,height:500}});
+ await page.setContent(`<!doctype html><style>*{margin:0}svg{display:block}text{font-family:'Segoe UI',Roboto,'Noto Sans',sans-serif;text-anchor:middle}</style>
+<svg width="1024" height="500" viewBox="0 0 1024 500">
+ <defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e7490"/><stop offset=".55" stop-color="#155e75"/><stop offset="1" stop-color="#5b4bb5"/></linearGradient>
+ <linearGradient id="under" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#67e8f9" stop-opacity=".28"/><stop offset="1" stop-color="#67e8f9" stop-opacity="0"/></linearGradient></defs>
+ <rect width="1024" height="500" fill="url(#sky)"/>
+ <path d="M0 424 128 408 256 436 384 414 512 430 640 406 768 434 896 412 1024 426V500H0Z" fill="url(#under)"/>
+ <path d="M0 424 128 408 256 436 384 414 512 430 640 406 768 434 896 412 1024 426" fill="none" stroke="#67e8f9" stroke-opacity=".55" stroke-width="4" stroke-linejoin="round"/>
+ <text x="512" y="128" font-size="58" font-weight="700" fill="#e0f7fd">What comes next?</text>
+ <g transform="translate(167 178)">${tiles}<g transform="translate(590 0)"><rect width="100" height="100" rx="22" fill="#22d3ee"/><text x="50" y="73" font-size="66" font-weight="700" fill="#0b3b52">?</text></g></g>
+ <text x="512" y="346" font-size="32" font-weight="600" fill="#cdeff8">Private thinking practice, offline</text>
+</svg>`);
+ const png=await page.screenshot({path:path.join(out,'feature_graphic.png')});
+ // 1024 x 500, 8 bits per colour, no transparency.
+ assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20),png[24],png[25]],[1024,500,8,2],'feature graphic');
+ console.log('feature_graphic 1024x500',Math.round(png.length/1024)+' KB');
+ await page.close();
+}
 try{
+ await featureGraphic();
  await shot('phone_1_practice',1080,2400,2.5,async page=>show(page,'#tabs'));
  await shot('phone_2_question',1080,2400,2.5,async page=>{await question(page,'Deduction','medium');await page.evaluate(()=>scrollTo(0,0))});
  await shot('foldable_1_1_progress',2106,2106,3,async(page,tab)=>{await tab('Progress');await show(page,'#trendChart')});
