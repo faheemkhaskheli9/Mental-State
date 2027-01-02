@@ -27,9 +27,10 @@ Every upload needs a higher `versionCode` in `android/app/build.gradle`.
 
 ## 3. Before the first upload
 
-- Test on real phones: issue #3 lists what to check. An emulator does not cover fingerprint hardware or a real upgrade.
-- Turn on GitHub Pages so that the privacy policy has a public address: https://faheemkhaskheli9.github.io/Mental-State/privacy.html#android
-- Have the medical questions reviewed by someone qualified (issue #4), or leave that category out.
+- **Ask Google which account type this app needs, before paying for one.** Google requires an organization account for [“health apps, such as Medical apps”](https://support.google.com/googleplay/android-developer/answer/10788890), and that needs a [D-U-N-S business number](https://support.google.com/googleplay/android-developer/answer/13634885). Its pages do not say whether optional mood and sleep check-ins count.
+- Test on real phones with the [phone test checklist](phone-test.md) (issue #3). An emulator does not cover fingerprint hardware or a real upgrade.
+- The privacy policy is public at https://faheemkhaskheli9.github.io/Mental-State/privacy.html#android. Check that it opens.
+- The Android app does not offer the Medical questions, because nobody qualified has reviewed them (issue #4). Old Medical results and backups still open. After a review, remove the `native` check beside the category list in `app.mjs`.
 
 ## 4. Play Console forms
 
